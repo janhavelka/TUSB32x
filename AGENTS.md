@@ -177,6 +177,12 @@ to each numbered implementation prompt and to completed maintenance work here.
   remote CI and physical hardware evidence. Report PASS/FAIL/NOT RUN/BLOCKED
   accurately. Mocks, SDK-header compilation and workflow files prove none of the
   later layers by themselves.
+- Before tagging a release, check CI for every commit pushed for the release
+  and for the exact commit to tag. Fix each failure at its cause without
+  weakening checks, push the fix and tag only a commit whose complete CI run
+  passed. After pushing the tag, confirm its own CI run passes. If a run fails
+  before the release is published, fix it and move the unpublished tag to the
+  fixed commit. Report each failed run with its cause and fixing commit.
 
 ## Repository layout and boundaries
 
