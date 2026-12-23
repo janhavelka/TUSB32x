@@ -1,41 +1,25 @@
 # Changelog
 
-User-visible library, example and tooling changes are recorded below. Software
-verification and linked firmware remain separate from physical qualification.
+All notable changes are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Software verification and linked firmware remain separate from physical
+qualification.
 The source checkout keeps detailed execution history in
 [implementation progress](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/implementation-progress.md)
 and [validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/validation.md).
 
-## Unreleased
+## [Unreleased]
 
-- Unified author, copyright and contact metadata: THYMOS Solution s.r.o.,
-  Jan Havelka, info@thymos.cz.
+### Added
+
 - Added repeatable fuzz tests with transfer, output, serial-session and archive
   faults. Registered them in native/Python checks and the existing Linux sanitizer
   job. Tests use existing tools and require no hardware or SDK installation.
-
-- Verified the current remote CI evidence, including Linux sanitizers and both
-  IDF 6.1 targets, without changing local tools. Updated validation and optional
-  setup guidance; hardware qualification remains separate.
-
-- Archived the completed implementation prompts and made active guidance about
-  maintaining the library. Simplified the overview and contribution guides, and
-  added software-validation setup instructions for work without a board.
-
 - Added source-checkout board design and first-board bring-up worksheets, plus
   researched, unsent TI clarification requests. Corrected the TUSB322I attached
   current wording without changing any silicon capability gate.
-
-- Closed final integration gaps: Arduino/native-IDF examples now expose primary
-  callback-kind evidence for readonly/soak plans, and Arduino rejects further
-  commands after suspected USB receive loss while existing owner work continues.
-  Added application regressions and reconciled final review/package records.
-
-- Completed independent core review and protocol, owner and portability checks.
-  Corrected the peer inventory and validator names in the conformance matrix.
-  No executable core change was needed; physical qualification remains separate.
-
-### Added
 
 - C++17 core with fixed storage, Status helpers, validation and register decoding.
   Supports six explicit TUSB320 variants and part of TUSB322I, with separate
@@ -69,7 +53,42 @@ and [validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-im
   Dedicated CI uses strict Debug/Release host builds, Linux sanitizers, immutable
   pins and bounded artifacts. Firmware jobs share one identified archive.
 
+### Changed
+
+- Unified author, copyright and contact metadata: THYMOS Solution s.r.o.,
+  Jan Havelka, info@thymos.cz.
+- Verified the current remote CI evidence, including Linux sanitizers and both
+  IDF 6.1 targets, without changing local tools. Updated validation and optional
+  setup guidance; hardware qualification remains separate.
+- Archived the completed implementation prompts and made active guidance about
+  maintaining the library. Simplified the overview and contribution guides, and
+  added software-validation setup instructions for work without a board.
+
+**Documentation**
+
+- Reconciled README, navigation, owner/API guides, example commands and feature
+  coverage with delivered behavior and exact TI evidence. The literal README
+  quick start is compiled and executed under simulated success and failure.
+- Audited public/core, adapter and shared CLI comments and generated API visibility.
+  Clarified retained Status message lifetime, fresh wait anchors, initialization
+  proof, callback waits and exact TI mask/timing citations.
+- Aligned maintainer commands, delegation and release guidance with existing
+  validation, documentation and version tools. Expanded Python input/deadline/
+  artifact/exit contracts without changing executable behavior or package version.
+- Kept unresolved TUSB322I access and board evidence limits explicit. Primary
+  callback-kind evidence supports Arduino/native-IDF readonly/soak checks without
+  claiming physical transactions. Physical serial, I2C/CC/INT, supply and timing
+  qualification is not established by models, linked images or CI.
+
 ### Fixed
+
+- Closed final integration gaps: Arduino/native-IDF examples now expose primary
+  callback-kind evidence for readonly/soak plans, and Arduino rejects further
+  commands after suspected USB receive loss while existing owner work continues.
+  Added application regressions and reconciled final review/package records.
+- Completed independent core review and protocol, owner and portability checks.
+  Corrected the peer inventory and validator names in the conformance matrix.
+  No executable core change was needed; physical qualification remains separate.
 
 - Failed writes retain possible hardware effects and original backend detail,
   including NACK/BUSY outcomes. Cancellation, timeout and end preserve those
@@ -103,19 +122,3 @@ and [validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-im
   deadline now fail even with exit zero; their final waits use the remaining budget.
 - Generated public API pages exclude private core types. Regression fixtures
   reject private API leaks while still checking private helper documentation.
-
-### Documentation
-
-- Reconciled README, navigation, owner/API guides, example commands and feature
-  coverage with delivered behavior and exact TI evidence. The literal README
-  quick start is compiled and executed under simulated success and failure.
-- Audited public/core, adapter and shared CLI comments and generated API visibility.
-  Clarified retained Status message lifetime, fresh wait anchors, initialization
-  proof, callback waits and exact TI mask/timing citations.
-- Aligned maintainer commands, delegation and release guidance with existing
-  validation, documentation and version tools. Expanded Python input/deadline/
-  artifact/exit contracts without changing executable behavior or package version.
-- Kept unresolved TUSB322I access and board evidence limits explicit. Primary
-  callback-kind evidence supports Arduino/native-IDF readonly/soak checks without
-  claiming physical transactions. Physical serial, I2C/CC/INT, supply and timing
-  qualification is not established by models, linked images or CI.
