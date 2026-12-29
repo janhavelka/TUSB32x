@@ -83,8 +83,10 @@ and [validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-im
 ### Fixed
 
 - Fixture plans now fail on conflicting raw and observed settings before
-  accepting a baseline, applying changes or confirming cleanup. Missing
-  required proof blocks the plan. Reports retain the evidence that stopped it.
+  accepting a baseline, applying changes or confirming cleanup. This includes
+  conflicts in incomplete history and replies used to save or restore local
+  staging. Missing required proof alone blocks the plan. Reports retain
+  the evidence that stopped it.
 - TUSB320 and TUSB320I now check subsequent register 45 reads against the
   latest termination evidence after dead-battery recovery. A matching read
   preserves it through profile publication and a conflicting read immediately

@@ -256,6 +256,7 @@ class Session:
         self._synchronizing = False
         self._started = False
         self._local = {}
+        self._check_local_observation = None
         self._changed = set()
         self._restoring = False
         self._begin_nonce = None
@@ -324,7 +325,7 @@ class Session:
         """Save failure/interruption without allowing cleanup to repair its primary outcome."""
         self.invalidate(str(error) or type(error).__name__)
         self.artifacts.interrupted |= isinstance(error, KeyboardInterrupt)
-        status = "BLOCKED" if isinstance(error, (SessionBlocked, InvocationError)) else "FAIL"
+        status = "BLOCKED" if getattr(error, "exit_code", 1) == 2 else "FAIL"
         self.artifacts.primary = status if not self.artifacts.interrupted else "NOT RUN"
         self.artifacts.check("session", status, str(error) or type(error).__name__)
         self.artifacts.checkpoint()
@@ -672,12 +673,18 @@ class Session:
         console = self.command("console", deadline)
         self._local["console"] = next(r for r in console.records if r["type"] == "CONSOLE")
         profiles = self.command("profile show", deadline)
-        self._local["profile"] = next(r for r in profiles.records if
-                                      r["type"] == "PROFILE" and r["source"] == "staged")
+        self._local["profile"] = self._staged_profile(profiles)
         self.artifacts.metadata["local_before"] = self._local
         self.artifacts.check("session", "PASS", "fresh marker/identity and idle prerequisite")
         self._checkpoint()
         return self.identity
+
+    def _staged_profile(self, response):
+        """Let a fixture check the same reply before using its local staging record."""
+        if self._check_local_observation is not None:
+            self._check_local_observation(response)
+        return next(r for r in response.records if
+                    r["type"] == "PROFILE" and r["source"] == "staged")
 
     def _profile_proof(self, profile):
         """Require available, applicable staged fields before edits or restoration proof."""
@@ -863,8 +870,7 @@ class Session:
                     raise SessionBlocked("local restoration rejected: " + text)
                 words = text.split()
                 if words[0] in LOCAL_PROFILE:
-                    payload = next(r for r in response.records if
-                                   r["type"] == "PROFILE" and r["source"] == "staged")
+                    payload = self._staged_profile(response)
                     self._profile_proof(payload)
                     actual = payload[LOCAL_PROFILE[words[0]]]
                 elif words[0] == "job":
@@ -875,8 +881,7 @@ class Session:
                     raise ProtocolError("local restoration payload mismatch: " + text)
             if "profile" in self._changed:
                 response = self.command("profile show", deadline)
-                profile = next(r for r in response.records if
-                               r["type"] == "PROFILE" and r["source"] == "staged")
+                profile = self._staged_profile(response)
                 fields = self._profile_proof(profile)
                 if any(profile[key] != self._local["profile"][key]
                        for key, bit in PROFILE_BITS.items() if fields & bit):

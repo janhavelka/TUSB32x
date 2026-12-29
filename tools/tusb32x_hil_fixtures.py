@@ -34,12 +34,12 @@ def _profile_fields(variant):
     return 0x7F if variant == "tusb322i" else 0xFF
 
 
-def _check_observation(variant, config, actual, *, historical=False):
+def _check_observation(variant, config, actual, detail=None, *, historical=False):
     """Compare persistent settings in one CONFIG and observed PROFILE without I/O.
 
-    Missing proof blocks a normal candidate. Recovery and read-only reconciliation
-    may retain incomplete history, but even an untrusted complete image must agree
-    internally. Its bytes need not describe the current hardware.
+    Compare known values before deciding whether missing proof blocks a candidate.
+    Recovery and read-only reconciliation may retain incomplete history, but a
+    gap in one field cannot excuse conflicting evidence in another.
     """
     fields = _profile_fields(variant)
     if actual["variant"] not in (variant, "unknown", "unspecified"):
@@ -48,55 +48,67 @@ def _check_observation(variant, config, actual, *, historical=False):
     raw_valid = int(config["raw_valid_mask"])
     observed_fields = int(config["observed_valid_fields"])
     valid_fields = int(actual["valid_fields"])
-    if (config["has_observed"] != "1" or actual["available"] != "1" or
-            actual["variant"] != variant or (observed_fields & valid_fields & fields) != fields or
-            raw_valid & raw_mask != raw_mask or
-            any(config[key] == "unknown" for key, bit in (
-                ("raw08", 1), ("raw09", 2), ("raw0a", 4), ("raw45", 8)) if raw_mask & bit) or
-            any(actual[key] == "unknown" for key, (_, bit) in PROFILE_COMMANDS.items()
-                if fields & bit)):
-        if historical:
-            return
-        raise PlanBlocked("complete known actual profile required; no defaults substituted")
+    complete = (config["has_observed"] == "1" and actual["available"] == "1" and
+                actual["variant"] == variant and observed_fields == valid_fields == fields and
+                raw_valid == raw_mask)
 
-    def compare(reg, key, value):
-        """A reserved code (None) cannot match a known setting."""
-        if actual[key] != value:
+    def compare(reg, key, shift, values):
+        """Decode a two-bit setting. A reserved code (None) cannot match a known value."""
+        nonlocal complete
+        if config[reg] == "unknown" or actual[key] == "unknown":
+            complete = False
+            return
+        code = (int(config[reg]) >> shift) & 3
+        if actual[key] != values[code]:
             raise PlanFailure(f"{reg}={config[reg]} contradicts observed {key}={actual[key]}")
 
     def control(reg, mask, key, flag):
-        """Check both representations of each active-low enable against its own bit."""
-        disabled = int(config[reg]) & mask
-        compare(reg, key, "off" if disabled else "on")
-        if actual[flag] == "unknown":
-            if historical:
-                return
-            raise PlanBlocked(f"{reg} lacks observed {flag} proof")
-        if actual[flag] != ("1" if disabled else "0"):
-            raise PlanFailure(f"{reg}={config[reg]} contradicts observed {key} flag {flag}")
+        """Each known representation must agree on whether this control is disabled."""
+        nonlocal complete
+        raw, setting, reported = config[reg], actual[key], actual[flag]
+        if "unknown" in (raw, setting, reported):
+            complete = False
+        disabled = set()
+        if raw != "unknown":
+            disabled.add(bool(int(raw) & mask))
+        if setting != "unknown":
+            disabled.add(setting == "off")
+        if reported != "unknown":
+            disabled.add(reported == "1")
+        if len(disabled) > 1:
+            raise PlanFailure(f"conflicting {reg}={raw}, observed {key}={setting} {flag}={reported}")
+        return next(iter(disabled), None)
 
     # SLLSEN9F Table 7-7, SLLSEP2D/SLLSEQ8D Tables 8-11, SLLSEO5D Tables 6-8..10.
     # Ignore live status, IRQ, fault, reset-command and TI-internal bits.
-    raw0a = int(config["raw0a"])
     debounce = (("133", "116", "151", "168") if variant in BASE_VARIANTS else
                 ("168", "118", "134", "152"))
     modes = ("drp" if variant == "tusb322i" else "port", "ufp", "dfp", "drp")
-    compare("raw08", "current", ("default", "1a5", "3a0", None)[int(config["raw08"]) >> 6])
-    compare("raw09", "duty", ("30", "40", "50", "60")[(int(config["raw09"]) >> 1) & 3])
-    compare("raw0a", "debounce", debounce[raw0a >> 6])
-    compare("raw0a", "mode", modes[(raw0a >> 4) & 3])
+    compare("raw08", "current", 6, ("default", "1a5", "3a0", None))
+    compare("raw09", "duty", 1, ("30", "40", "50", "60"))
+    compare("raw0a", "debounce", 6, debounce)
+    compare("raw0a", "mode", 4, modes)
+    disables = []
     if variant not in BASE_VARIANTS:
-        compare("raw0a", "preference", ("normal", "try-sink", None, "try-source")[(raw0a >> 1) & 3])
+        compare("raw0a", "preference", 1, ("normal", "try-sink", None, "try-source"))
         control("raw09", 1, "ufpaccessory", "disable_ufp_accessory")
-        control("raw0a", 1, "termination", "disable_term")
+        disables.append(control("raw0a", 1, "termination", "disable_term"))
     if variant != "tusb322i":
-        control("raw45", 4, "rd_rp", "disable_rd_rp")
-    # Extra bits cannot turn a complete contradictory image into incomplete history.
-    if observed_fields != fields or valid_fields != fields:
+        disables.append(control("raw45", 4, "rd_rp", "disable_rd_rp"))
+    if (observed_fields | valid_fields) & ~fields:
         raise PlanFailure("observed valid_fields claim settings absent on " + variant)
-    if raw_valid != raw_mask:
+    if raw_valid & ~raw_mask:
         raise PlanFailure("CONFIG raw_valid_mask claims registers absent on " + variant)
-    if not historical and config["configuration"] != "KNOWN":
+    # Recovery can supersede an untrusted profile. A KNOWN image, even during
+    # read-only reconciliation, must agree with its own termination evidence.
+    if detail is not None and config["configuration"] == "KNOWN":
+        aggregate = detail["termination"]
+        if (aggregate == "ENABLED" and any(disables) or
+                aggregate == "DISABLED" and all(value is False for value in disables)):
+            raise PlanFailure("CONFIG_DETAIL termination contradicts observed controls")
+        if not historical and aggregate == "UNKNOWN":
+            raise PlanBlocked("aggregate termination proof unavailable")
+    if not historical and (not complete or config["configuration"] != "KNOWN"):
         raise PlanBlocked("complete known actual profile required; no defaults substituted")
 
 
@@ -323,15 +335,39 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         detail = _payload(response, "CONFIG_DETAIL")
         artifacts.metadata["fixture_profile"] = {
             "config": config, "observed": actual, "detail": detail}
-        _check_observation(plan.variant, config, actual, historical=historical)
-        if not historical:
-            # A recovery read can supersede the historical profile's termination proof.
-            disabled = any(actual[key] == "off" for key in controls)
-            if detail["termination"] == "UNKNOWN":
-                raise PlanBlocked("aggregate termination proof unavailable")
-            if detail["termination"] != ("DISABLED" if disabled else "ENABLED"):
-                raise PlanFailure("CONFIG_DETAIL termination contradicts observed controls")
+        _check_observation(plan.variant, config, actual, detail, historical=historical)
         return actual
+
+    def check_saved_profile(response):
+        """Check pre-init evidence without mistaking a prior unbound target for this one."""
+        if (artifacts.metadata["target"]["bound"] == "1" or
+                _payload(response, "PROFILE", "observed")["variant"] == plan.variant):
+            profiles(response, historical=True)
+        check_capabilities(session._local["capabilities"])
+
+    def begin_session():
+        """Check the existing staging snapshot on each fresh framing domain."""
+        session._check_local_observation = check_saved_profile
+        try:
+            session.begin(expected, end_by())
+        finally:
+            session._check_local_observation = None
+
+    def check_local_edit(response, before):
+        """A local staging command must leave the observed device settings unchanged."""
+        actual = profiles(response)
+        for key, (_, bit) in PROFILE_COMMANDS.items():
+            if fields & bit and actual[key] != before[key]:
+                raise PlanFailure(f"observed {key} changed during local staging")
+
+    def finish_session():
+        """Check local restoration against this session's last verified device settings."""
+        before = artifacts.metadata["fixture_profile"]["observed"]
+        session._check_local_observation = lambda response: check_local_edit(response, before)
+        try:
+            session.finish(end_by())
+        finally:
+            session._check_local_observation = None
 
     def historical_profile():
         """Check a cached response around reset or a fault without requiring current trust."""
@@ -429,13 +465,13 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         artifacts.checkpoint()
         return port, detail
 
-    def stage(values):
+    def stage(values, before):
         """Stage a complete proved candidate and check the reported values before applying it."""
         for key, (route, bit) in PROFILE_COMMANDS.items():
-            if fields & bit and key in values:
-                profiles(command(route + " " + values[key]))
+            if fields & bit:
+                check_local_edit(command(route + " " + values[key]), before)
         response = command("profile validate")
-        profiles(response)
+        check_local_edit(response, before)
         staged = _payload(response, "PROFILE", "staged")
         if (staged["available"] != "1" or staged["variant"] != plan.variant or
                 int(staged["valid_fields"]) & fields != fields or
@@ -448,7 +484,8 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         """Refresh prerequisites, apply once and return the verified observed settings."""
         target()
         sample({"attachment": attachment})
-        candidate = dict(profiles(), **values)
+        before = profiles()
+        candidate = dict(before, **values)
         if (plan.variant in BASE_VARIANTS and candidate["mode"] != "ufp" and
                 artifacts.metadata.get("base_recovery_required")):
             raise PlanBlocked("new original-part VDD epoch requires explicit qualified recovery "
@@ -459,7 +496,7 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         if (candidate["mode"] != "ufp" and candidate["current"] == "3a0" and
                 setup["supply_mv"] < 3500):
             raise PlanBlocked("source-capable local 3 A requires measured VDD >=3500 mV")
-        stage(candidate)
+        stage(candidate, before)
         operation("apply", True)
         operation("verify")
         actual = profiles()
@@ -558,7 +595,8 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         physical("irq-assert", "Trigger a connector event and observe wired active-low INT.",
                  {"attachment": "LOCAL_SINK", "irq": "1"}, 256)
         pin("0")
-        stage(dict(profiles(), duty="30"))
+        before = profiles()
+        stage(dict(before, duty="30"), before)
         _, acknowledged = operation("irq ack", True)
         if acknowledged["ack_attempted"] != "1" or acknowledged["ack_confirmed"] != "1":
             raise PlanFailure("IRQ ACK lacks explicit accepted-write evidence")
@@ -715,7 +753,7 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
             old = session
             identity = old.identity
             nonce = old.nonce
-            old.finish(end_by())  # Restore local state before intentional transport loss.
+            finish_session()  # Restore local state before intentional transport loss.
             old_nonces = {nonce, old.nonce, old._begin_nonce}
             physical(action, "Perform only the authorized " + action +
                      "; restore the same port/firmware/target and declared supply/partner. "
@@ -730,11 +768,10 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
                     candidate.last_request or candidate.last_token):
                 raise PlanFailure("reconnect must return a fresh unstarted Session")
             session = candidate
-            session.begin(expected, end_by())
+            begin_session()
             if session.nonce in old_nonces or session.identity != identity:
                 raise PlanBlocked("reconnect did not establish fresh framing and same identity")
             target()
-            check_capabilities(session._local["capabilities"])
             artifacts.metadata.setdefault("console_sessions", {})[action] = {
                 "old_request": old.last_request, "new_request": session.last_request,
                 "old_nonce": nonce, "new_nonce": session.nonce, "identity_verified": True,
@@ -752,12 +789,11 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
     try:
         fixture_prerequisite(plan, setup, expected, base_recovery_required=(
             artifacts.metadata.get("base_recovery_required")))
-        session.begin(expected, end_by())
+        begin_session()
         if session.identity is None or not session.identity.known:
             raise PlanBlocked("known firmware identity required for fixture actions")
         bus = target()
         capabilities = _payload(command("capabilities"), "CAPABILITIES")
-        check_capabilities(session._local["capabilities"])
         check_capabilities(capabilities)
         if "interrupt" in plan.suites and capabilities["duty_write"] != "1":
             raise PlanBlocked("duty write capability required for IRQ preservation plan")
@@ -833,14 +869,14 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
             actual = apply(baseline)
         if any(actual[key] != "on" for key in controls):
             raise PlanBlocked("cleanup cannot establish overall enabled terminations")
+        finish_session()
+        end_by()
         hardware_cleanup = "PASS"
         cleanups[group_name] = hardware_cleanup
         artifacts.metadata["hardware_cleanup"] = hardware_cleanup
         artifacts.metadata["device_cleanup_required"] = False
         artifacts.check("fixture_cleanup", "PASS", "known enabled controls at attested detach; "
                         "no old-role replay after power/reboot")
-        session.finish(end_by())
-        end_by()
         artifacts.cleanup = "PASS"
         artifacts.primary = "PASS"
         artifacts.checkpoint()

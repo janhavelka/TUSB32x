@@ -3326,3 +3326,25 @@ The base 45 internal-bit zero precheck remains library policy. The three
 pinned sources in the [earlier validation](validation.md#audit-corrections-2026-12-29)
 matched their hashes. Linux regmap masks an already shifted value. The
 Betrusted Try.SRC byte 04 remains reserved under the TI tables.
+
+The core change `570573b8b1850cf594af04a232194390bf4cefc4` synchronized
+with `origin/main` (0 ahead, 0 behind).
+[CI](https://github.com/janhavelka/TUSB32x/actions/runs/52557092553)
+passed all 14 jobs for that commit.
+
+The inherited-model runner reviewer changed the pure comparison in
+`tools/tusb32x_hil_fixtures.py` and both fixture and recovery test modules.
+An independent coverage reviewer identified missing checks at session
+boundaries and on KNOWN post-reset replies. The lead reproduced the failures
+and extended the existing session staging extraction in
+`tools/tusb32x_hil_runner.py` so the fixture can check those same replies.
+Public signatures, CLI records, bus work and test timeouts are unchanged.
+
+A fourth, fresh read-only reviewer checked the integrated diff and found
+three more ways to lose evidence. A shortened capability mask could prevent
+retention of a conflicting initial reply. A local command could change the
+observed mode and matching raw bits together. A direct combined reset and
+console plan could ignore a closing-session conflict. The lead reproduced
+and corrected each case. The reviewer rechecked the fixes, the passing
+mixed-suite control, 6,912 register byte cases and 540 termination cases.
+See [validation](validation.md#independent-recheck-2026-12-29).

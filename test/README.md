@@ -591,7 +591,11 @@ bytes must stop with zero writes and distinct exits 2 and 1, respectively.
 The [fixture](../tools/test_tusb32x_fixtures.py) and
 [recovery](../tools/test_tusb32x_recovery.py) suites also cover per-variant
 field encodings, incomplete history and one-response faults during staging,
-verification, reset, reconnect and cleanup.
+verification, reset, reconnect and cleanup. Mixed missing and contradictory
+fields exercise verdict precedence. Local-only edits must preserve observed
+settings even when a changed raw byte and decoded field agree with each other.
+The combined reset and console case injects a conflict into the closing
+session before a new connection can replace the evidence.
 
 The persistent C++ fixture has launch-only modeled physical observations and
 test identity; production CLI grammar is unchanged. It proves actual core ACK

@@ -40,6 +40,9 @@ checks. The following reproductions describe the entry revision.
 
 **Fixed on 29 December 2026.** The [permanent regressions](../test/test_reset_recovery.cpp)
 now pass all 16 combinations and check cancellation before publication.
+The independent recheck on 29 December also corrected loss of DISABLED
+when a matching managed profile was published after a recovery mismatch.
+The recovery obligation remains open until explicit success.
 The table below preserves the original failing observations.
 
 **Reproduced with simulated TUSB320 and TUSB320I callbacks.** After a successful dead-battery
@@ -107,6 +110,12 @@ and [compiled CLI replay](../tools/test_cli_transcript.py) require a conflicting
 Missing proof remains BLOCKED with exit 2. The unchanged orientation control
 still applies and restores the profile. Both evidence checks and cleanup
 now use correlated responses.
+
+**Independent recheck, 29 December 2026.** A known conflict could survive
+alongside an unrelated missing field or in a reply used only for local
+staging. The runner now rejects both cases, checks termination in KNOWN
+post-reset replies and retains the failing response through cleanup.
+See the [additional reproductions](validation.md#independent-recheck-2026-12-29).
 
 **Confirmed false PASS on the simulated LAI orientation plan.**
 The [runner guide](hil-runner.md) requires known raw CONFIG bytes to agree

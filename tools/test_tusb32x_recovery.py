@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
+from dataclasses import replace
 import io
 import json
 import tempfile
@@ -1183,7 +1184,7 @@ class RecoveryPlanExecutionTests(unittest.TestCase):
 
     def test_reset_and_raw_read_history_cannot_hide_complete_conflicts(self):
         """Check each response after reset, around reg 0 and before reconciliation."""
-        for selected in (1, 2, 3, 4):
+        for selected in (1, 2, 3, 4, "aggregate"):
             with self.subTest(profile_show=selected):
                 fixture = self.fixture("reset-termination")
                 peer = fixture[1]
@@ -1192,13 +1193,18 @@ class RecoveryPlanExecutionTests(unittest.TestCase):
                     """Leave any later reply intact to detect masking by a second request."""
                     if text == "profile show" and peer.reset_count == 1:
                         requests.append(peer.request)
+                        if selected == "aggregate":
+                            peer.response_hook = None
+                            return [dict(row, termination="DISABLED")
+                                    if row["type"] == "CONFIG_DETAIL" else row for row in rows]
                         if len(requests) == selected:
                             peer.response_hook = None
                             return [dict(row, raw45="4") if row["type"] == "CONFIG" else row
                                     for row in rows]
                     return rows
                 peer.response_hook = corrupt_once
-                with self.assertRaisesRegex(PlanFailure, "raw45.*rd_rp"):
+                reason = "CONFIG_DETAIL termination" if selected == "aggregate" else "raw45.*rd_rp"
+                with self.assertRaisesRegex(PlanFailure, reason):
                     self.execute(fixture)
                 report = json.loads((fixture[3].directory / "report.json").read_text())
                 data = report["metadata"]
@@ -1256,6 +1262,24 @@ class RecoveryPlanExecutionTests(unittest.TestCase):
                 self.assertTrue(data["device_cleanup_required"])
                 self.assertTrue(report["residual_uncertainty"])
                 self.assertTrue(all(peer.adapter_writes == 0 for peer in self.peers))
+
+    def test_console_reconnect_cannot_hide_a_conflict_in_the_closing_session(self):
+        """A direct multi-suite plan may have local staging to restore before reconnect."""
+        fixture = self.fixture("reset-termination")
+        fixture[-1] = replace(fixture[-1], suites=("reset-termination", "console"))
+        session, peer, _, artifacts, _ = fixture
+        def conflict(text, rows):
+            """Corrupt only the final profile show in the original framing domain."""
+            if session._restoring and text == "profile show":
+                return [dict(row, raw45="4") if row["type"] == "CONFIG" else row for row in rows]
+            return rows
+        peer.response_hook = conflict
+        with self.assertRaisesRegex(PlanFailure, "raw45.*rd_rp"):
+            self.execute(fixture)
+        self.assertNotIn("console-reconnect", self.steps)
+        self.assertEqual(self.peers, [peer])
+        self.assertEqual(artifacts.metadata["hardware_cleanup"], "BLOCKED")
+        self.assertEqual(artifacts.metadata["fixture_profile"]["config"]["raw45"], "4")
 
     def test_console_reconnect_rechecks_the_new_observed_profile(self):
         """A previous session's complete evidence cannot certify a fresh framing domain."""
@@ -1450,16 +1474,17 @@ class RecoveryPlanExecutionTests(unittest.TestCase):
         self.assertEqual(observed["invalidated"], "0")
 
     def test_original_recovery_preserves_incomplete_history_but_rejects_contradictions(self):
-        """Historical gaps can precede explicit recovery, but complete conflicting bytes cannot."""
-        for value, mask in (("4", "155"), ("4", "255"), ("unknown", "155")):
-            with self.subTest(raw45=value, observed_valid_fields=mask):
+        """Historical gaps may precede recovery, but must not hide a known control conflict."""
+        for value, mask, raw08 in (("4", "155", "0"), ("4", "255", "0"), ("4", "153", "0"),
+                                   ("4", "155", "unknown"), ("unknown", "155", "0")):
+            with self.subTest(raw45=value, observed_valid_fields=mask, raw08=raw08):
                 fixture = self.fixture("reset-termination", "tusb320i")
                 peer = fixture[1]
                 def historical(text, rows):
                     """Change just the post-init history, leaving later reconciliation intact."""
                     if text == "profile show" and peer.operation_history == ["init"]:
                         peer.response_hook = None
-                        return [dict(row, raw45=value, configuration="UNKNOWN",
+                        return [dict(row, raw45=value, raw08=raw08, configuration="UNKNOWN",
                                      observed_valid_fields=mask)
                                 if row["type"] == "CONFIG" else row for row in rows]
                     return rows

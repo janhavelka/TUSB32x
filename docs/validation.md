@@ -4905,3 +4905,37 @@ local firmware rows and their dependency reports. Each used 11 package
 sources. [Remote CI for both changes](https://github.com/janhavelka/TUSB32x/actions/runs/52540063835)
 passed all 14 jobs, including Clang sanitizers and the additional native
 IDF 6.1 rows. Physical boards, electrical behavior and timing were NOT RUN.
+
+## Independent recheck, 2026-12-29
+
+The review started at `e4493a7`. The original 16-case matrix reproduced
+eight failures on `f4b3655` and passed on entry. Replaying the earlier
+runner with the tracked peers and built CLI host reproduced the false
+PASS with two requests, two modeled writes and six C++ trace writes.
+The unchanged control and the missing-byte case matched the table above.
+All observations below are simulations.
+
+| Additional case | On entry | Corrected behavior |
+| --- | --- | --- |
+| Base recovery finishes with 04, followed by a matching profile read or reconciliation on either part | Four cases lost DISABLED at publication | DISABLED survives. Configuration stays UNKNOWN and recovery remains unresolved. |
+| Base pre-recovery raw45 conflicts while raw08 or an unrelated field is missing | PASS, seven mutation requests and five modeled writes | FAIL before any write. Missing raw45 alone still permits explicit recovery. |
+| Missing accessory flag and a known raw45 conflict | BLOCKED | FAIL. Removing just the conflict gives BLOCKED. |
+| Conflicting aggregate in a KNOWN post-reset reply | PASS | FAIL after the reset, before reconciliation or further mutations. |
+| One conflicting raw45 in the session snapshot or local restoration | PASS | FAIL on the original request. A late conflict retains both writes and blocks cleanup. |
+| Consistent DFP bytes and mode substituted during a local-only edit | PASS despite verified DRP | FAIL before apply or during local restoration, according to injection point. |
+| Conflict when closing a combined reset and console session | PASS after two reconnects | FAIL before the first reconnect. The control completes all three sessions. |
+
+Built a clean Ninja Debug tree at `build/recheck/native` with tests ON
+and selected the two CTest filters from the [maintenance prompt](prompts/FIX_AUDIT_FINDINGS_2026-12-29.md).
+Both passed 4/4. The single registered `cli_transcript` ran with the built
+host in 39.89 s. The aggregate `hil_runner` passed 325 tests in 171.40 s
+under its unchanged 180 s limit. The direct fixture and recovery suites
+passed 49/49 and 79/79. The standalone tests-OFF Release consumer, version
+sync/check, workflow guard and new local links passed.
+
+The lead inspected the three saved orientation reports and callback traces.
+The control completed 12 operations and two mutation requests. The six
+register 0A writes were 31, 11, 10, 11, 31 and 30 in hex. Each injected
+reply stopped after initialization, with no transition, mutation request
+or write. Unknown 45 blocked with exit 2. A 45 value of 4 failed with
+exit 1 and identified the observed Rd/Rp setting and numeric flag.

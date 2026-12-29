@@ -492,8 +492,20 @@ blocks it (exit 2). Neither case authorizes an apply. Inspect
 `metadata.fixture_profile` for the raw, observed and detail records and
 the failed check for the reason. A later clean query cannot replace this
 evidence. The pre-recovery snapshot may be incomplete. It records history
-and cannot serve as the verified baseline for a new apply. A complete
-historical profile must still agree with its own register bytes.
+and cannot serve as the verified baseline for a new apply. Every known
+setting must agree with its register and disable flag where available.
+For example, missing raw08 cannot hide a known raw45 conflict. A KNOWN
+configuration must also agree with its reported termination state. After
+base recovery, an untrusted historical profile can legitimately predate
+the current termination evidence.
+
+The fixture checks the initial session snapshot and each reconnect for
+conflicting observations of the selected target. A prior unbound target's
+retained profile cannot establish the new target's settings. During staging,
+validation and local restoration the observed settings must stay unchanged,
+even when the staged settings differ. The checks use the existing replies.
+They add no device transfers. On failure, local cleanup can still restore
+saved CLI settings without replacing the original fixture evidence.
 
 Successful local validation must report the complete intended
 staging, including consistent raw disable flags, before apply or the staged 30/

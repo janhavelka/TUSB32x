@@ -1007,25 +1007,62 @@ class FixtureExecutionTests(unittest.TestCase):
                     _check_observation(variant, disabled, off)
                     for image, wrong in ((config, off), (disabled, observed),
                                          (disabled, dict(off, **{flag: "0"})),
-                                         (disabled, dict(off, **{key: "on"}))):
+                                         (disabled, dict(off, **{key: "on"})),
+                                         (disabled, dict(observed, **{key: "unknown"})),
+                                         (disabled, dict(observed, **{flag: "unknown"})),
+                                         (dict(config, **{reg: "unknown"}),
+                                          dict(observed, **{flag: "1"}))):
                         with self.assertRaisesRegex(PlanFailure, reg + ".*" + key):
                             _check_observation(variant, image, wrong)
 
-    def test_variant_and_capability_mask_cannot_hide_a_control(self):
-        """An internally consistent shortened mask cannot remove the selected part's bit 2."""
-        for fault in ("shortened", "other_variant"):
-            with self.subTest(fault=fault):
+    def test_missing_accessory_proof_cannot_hide_a_known_rd_rp_conflict(self):
+        """A missing flag blocks an apply, but known contradictory evidence still fails."""
+        for raw45, error, code in (("0", PlanBlocked, 2), ("4", PlanFailure, 1)):
+            with self.subTest(raw45=raw45):
                 fixture = self.make_session()
                 peer = fixture[1]
-                if fault == "shortened":
-                    peer.profile_fields = 127
-                    peer.response_hook = lambda text, rows: [
-                        dict(row, raw45="4") if row["type"] == "CONFIG" else row for row in rows]
-                else:
-                    peer.profile_fault["observed"] = {"variant": "tusb320li"}
+                def incomplete(text, rows):
+                    """Drop one unrelated flag only in the first initialized observation."""
+                    if text == "profile show" and peer.operation_history == ["init"]:
+                        peer.response_hook = None
+                        return [dict(row, raw45=raw45) if row["type"] == "CONFIG" else
+                                dict(row, disable_ufp_accessory="unknown")
+                                if row.get("source") == "observed" else row for row in rows]
+                    return rows
+                peer.response_hook = incomplete
+                stopped = self.assert_nonpassing(fixture)
+                self.assertIsInstance(stopped, error)
+                if code == 1:
+                    self.assertRegex(str(stopped), "raw45.*rd_rp")
+                report = json.loads((fixture[3].directory / "report.json").read_text())
+                self.assertEqual(report["exit_code"], code)
+                profile = report["metadata"]["fixture_profile"]
+                self.assertEqual(profile["config"]["raw45"], raw45)
+                self.assertEqual(profile["observed"]["disable_ufp_accessory"], "unknown")
+                self.assertEqual(peer.adapter_writes, 0)
+                self.assertNotIn("apply", peer.operation_history)
+
+    def test_variant_and_capability_mask_cannot_hide_a_control(self):
+        """An internally consistent shortened mask cannot remove the selected part's bit 2."""
+        cases = ((127, "tusb320lai", "0", "profile_fields"),
+                 (255, "tusb320li", "0", "variant"),
+                 (127, "tusb320lai", "4", "raw45.*rd_rp"),
+                 (0, "tusb320lai", "4", "raw45.*rd_rp"))
+        for mask, variant, raw45, reason in cases:
+            with self.subTest(mask=mask, variant=variant, raw45=raw45):
+                fixture = self.make_session()
+                peer = fixture[1]
+                peer.profile_fields = mask
+                peer.profile_fault["observed"] = {"variant": variant}
+                peer.response_hook = lambda text, rows: [
+                    dict(row, raw45=raw45) if row["type"] == "CONFIG" else row for row in rows]
                 error = self.assert_nonpassing(fixture)
                 self.assertIsInstance(error, PlanFailure)
-                self.assertIn("profile_fields" if fault == "shortened" else "variant", str(error))
+                self.assertRegex(str(error), reason)
+                profile = fixture[3].metadata["fixture_profile"]
+                self.assertEqual(profile["config"]["request"], profile["observed"]["request"])
+                self.assertEqual(profile["config"]["raw45"], raw45)
+                self.assertEqual(profile["observed"]["rd_rp"], "on")
                 self.assertEqual(peer.adapter_writes, 0)
                 self.assertNotIn("apply", peer.operation_history)
 
@@ -1043,6 +1080,63 @@ class FixtureExecutionTests(unittest.TestCase):
                 self.assertIn(route, peer.writes)
                 self.assertNotIn("apply", peer.operation_history)
                 self.assertEqual(peer.adapter_writes, 0)
+
+    def test_local_staging_replies_cannot_hide_a_fixture_conflict(self):
+        """Check the observed image even when Session uses the same reply to save staging."""
+        for restoring, route, raw45 in ((False, "profile show", "4"), (True, "mode drp", "4"),
+                                        (True, "profile show", "4"), (True, "profile show", "unknown")):
+            with self.subTest(restoring=restoring, route=route, raw45=raw45):
+                fixture = self.make_session()
+                session, peer, _, artifacts, _ = fixture
+                requests = []
+                def corrupt_once(text, rows):
+                    """Alter one reply only. A later clean query must not certify this plan."""
+                    if text == route and session._restoring == restoring:
+                        requests.append(str(peer.request))
+                        peer.response_hook = None
+                        return [dict(row, raw45=raw45) if row["type"] == "CONFIG" else row
+                                for row in rows]
+                    return rows
+                peer.response_hook = corrupt_once
+                missing = raw45 == "unknown"
+                with self.assertRaisesRegex(PlanBlocked if missing else PlanFailure,
+                                            "complete known" if missing else "raw45.*rd_rp"):
+                    self.execute(fixture)
+                report = json.loads((artifacts.directory / "report.json").read_text())
+                data = report["metadata"]
+                profile = data["fixture_profile"]
+                self.assertEqual(requests, [profile["config"]["request"]])
+                self.assertEqual(profile["config"]["raw45"], raw45)
+                self.assertEqual(profile["observed"]["rd_rp"], "on")
+                self.assertEqual(report["exit_code"], 2 if missing else 1)
+                self.assertEqual(peer.adapter_writes, 2 if restoring else 0)
+                if restoring:
+                    self.assertTrue(data["device_cleanup_required"])
+                    self.assertEqual(data["hardware_cleanup"], "BLOCKED")
+                    self.assertTrue(report["residual_uncertainty"])
+
+    def test_local_commands_cannot_change_observed_settings(self):
+        """A consistent DFP image still conflicts with the DRP proof across local edits."""
+        for route, restoring in (("mode ufp", False), ("profile show", True)):
+            with self.subTest(route=route):
+                fixture = self.make_session()
+                session, peer, _, artifacts, _ = fixture
+                def change_mode(text, rows):
+                    """Alter only the observed mode and its matching raw bits once."""
+                    if text == route and session._restoring == restoring:
+                        peer.response_hook = None
+                        return [dict(row, raw0a=str((int(row["raw0a"]) & 0xCF) | 0x20))
+                                if row["type"] == "CONFIG" else dict(row, mode="dfp")
+                                if row.get("source") == "observed" else row for row in rows]
+                    return rows
+                peer.response_hook = change_mode
+                with self.assertRaisesRegex(PlanFailure, "observed mode changed"):
+                    self.execute(fixture)
+                data = artifacts.metadata
+                self.assertEqual(data["fixture_profile"]["observed"]["mode"], "dfp")
+                self.assertEqual(data["fixture_baseline"]["profile"]["mode"], "drp")
+                self.assertEqual(peer.adapter_writes, 2 if restoring else 0)
+                self.assertNotEqual(data["hardware_cleanup"], "PASS")
 
     def test_profile_conflict_after_mutation_or_at_cleanup_stops_restoration(self):
         """Both verified settings and cleanup prerequisites need fresh matching raw evidence."""

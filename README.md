@@ -30,7 +30,8 @@ On the original TUSB320/I, a [recovery readback](docs/device-behavior.md)
 can establish termination independently of the last complete profile.
 A later conflicting read revokes that evidence immediately.
 The [fixture runner](docs/hil-runner.md) checks raw register settings against
-the observed profile before accepting a baseline or confirming cleanup.
+the observed profile from session setup through cleanup. A missing field
+cannot hide a contradiction in another setting.
 
 ## Build and use
 

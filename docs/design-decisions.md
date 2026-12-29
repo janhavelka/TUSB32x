@@ -920,3 +920,9 @@ A complete historical image must be internally consistent, but recovery may
 have established a newer termination state. Require the aggregate to agree
 with the controls when evaluating a current profile. Keep the failing reply
 and stop on a known contradiction. A second query could hide it.
+
+Check known fields before classifying missing proof. Even a partial reply
+can disprove a setting. Compare the aggregate with the controls whenever
+configuration is KNOWN. Only fixture sessions check the observed records
+that accompany local staging. The session still owns framing and staged
+readback. A failing reply stays in the report through error cleanup.
