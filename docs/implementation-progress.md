@@ -3348,3 +3348,9 @@ console plan could ignore a closing-session conflict. The lead reproduced
 and corrected each case. The reviewer rechecked the fixes, the passing
 mixed-suite control, 6,912 register byte cases and 540 termination cases.
 See [validation](validation.md#independent-recheck-2026-12-29).
+
+The runner correction `b94002e5b61875584f9bd9c399bc7db4c0572644` synchronized
+with `origin/main` (0 ahead, 0 behind).
+[CI on the integrated corrections](https://github.com/janhavelka/TUSB32x/actions/runs/52559375937)
+passed all 14 jobs. Both original findings and the additional cases above
+are closed in software. Physical hardware and timing remain NOT RUN.

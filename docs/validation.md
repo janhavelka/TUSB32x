@@ -4939,3 +4939,35 @@ register 0A writes were 31, 11, 10, 11, 31 and 30 in hex. Each injected
 reply stopped after initialization, with no transition, mutation request
 or write. Unknown 45 blocked with exit 2. A 45 value of 4 failed with
 exit 1 and identified the observed Rd/Rp setting and numeric flag.
+
+### Integrated verification of the independent recheck
+
+The Windows `python tools/validate.py --checks all` run used the installed
+SDK paths and temporary pinned package directory described above. The
+five JUnit groups in `build/recheck/all/run-mpwgoics` contained 76 distinct
+passing CTests per configuration. No test timed out.
+
+| Configuration | Native | Contracts | Doxygen | Python | Package | cli_transcript | hil_runner |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Debug | 56 | 6 | 2 | 9 | 3 | 27.53 s | 156.98 s |
+| Release | 56 | 6 | 2 | 9 | 3 | 30.96 s | 151.90 s |
+
+Debug ran 323 runner tests before the last two regressions were added.
+The focused Debug rerun above, integrated Release and direct
+`python tools/test_tusb32x_hil_runner.py -v` each passed all 325.
+The earlier audit's timeout records remain separate.
+
+The all-checks command exited 1 at `firmware-pack` when PlatformIO could
+not load the SPDX license list. Retained the log and repeated the affected
+steps with `python tools/validate.py --checks arduino,idf-s2,idf-s3` and
+the same SDK settings. The managed Windows wrapper packed all 77 files,
+each byte-identical to the checkout at `b94002e`. The extracted Release
+consumer passed. No tool pin, manifest, timeout or guard changed.
+
+The focused retry in `build/recheck/fw/run-skqrtorv` passed. Both S2 and
+S3 linked Arduino 3.3.11 basic and owner service and native IDF 5.5.5
+with constraints enabled. Rechecked 22 artifact hashes and all six compiler
+dependency reports. Each image compiled 11 sources from the package.
+[CI on both corrections](https://github.com/janhavelka/TUSB32x/actions/runs/52559375937)
+passed all 14 jobs at `b94002e`, including sanitizers and the additional
+IDF 6.1 builds. Physical hardware and timing were NOT RUN.
