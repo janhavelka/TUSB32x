@@ -609,8 +609,8 @@ Status TUSB32x::compareObservedProfile(const DeviceProfile& expectedProfile) {
   return Status::Ok();
 }
 
-// Publish completed observation, validity, trust and unresolved sequence facts
-// separately. A readback cannot erase historical recovery uncertainty.
+/// @brief Publish the complete observation separately from trust and sequence evidence.
+/// A matching readback can preserve a disable proof without completing recovery.
 Status TUSB32x::publishConfiguration() {
   const auto& info = *detail::findVariant(_config.variant);
   const uint16_t applicable = static_cast<uint16_t>(info.hasExtendedControls ?
@@ -647,15 +647,20 @@ Status TUSB32x::publishConfiguration() {
   }
   // F is one identity/profile pass (device-behavior.md). A clear reset byte alone cannot
   // discharge an earlier pending reset or a historical recovery sequence.
-  const bool settled = !_diagnostics.recoverySequenceUnresolved &&
-      !_diagnostics.modeTransitionUnresolved &&
+  const bool resetAndModeSettled = !_diagnostics.modeTransitionUnresolved &&
       _configuration.resetState != ResetState::MAY_BE_PENDING;
+  const bool settled = resetAndModeSettled && !_diagnostics.recoverySequenceUnresolved;
   // Termination evidence depends on its own disable controls, not an unrelated
   // reserved advertisement or preference code. Reset/mode uncertainty still wins.
   const uint16_t terminationFields = static_cast<uint16_t>(
       (info.hasExtendedControls ? static_cast<uint16_t>(ProfileField::DISABLE_TERM) : 0U) |
       (info.hasRdRp ? static_cast<uint16_t>(ProfileField::DISABLE_RD_RP) : 0U));
-  const bool terminationKnown = settled &&
+  // Base recovery can prove DISABLED even when the sequence failed. A matching
+  // 45[2] preserves that proof, but cannot create it while recovery is unresolved.
+  const bool keepDisabled = resetAndModeSettled &&
+      _configuration.terminationState == TerminationState::DISABLED &&
+      _configuration.observedProfile.disableRdRp;
+  const bool terminationKnown = (settled || keepDisabled) &&
       (_observing.observedValidFields & terminationFields) == terminationFields;
   _configuration.terminationState = TerminationState::UNKNOWN;
   if (terminationKnown) {

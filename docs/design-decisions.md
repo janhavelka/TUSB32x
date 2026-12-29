@@ -907,6 +907,9 @@ identifies the expected 45 bit 2. Compare against that state after recovery.
 Keep the last complete profile intact for history and the protected-bit
 write permission separate. Extended 320 parts still need both profile bits
 because either control can produce DISABLED. No extra cached image is needed.
+Publishing a matching profile preserves an existing base DISABLED proof
+even when recovery remains unresolved. In that case the observation cannot
+establish a new proof, clear the recovery obligation or enable writes.
 
 ## Fixture evidence from one response, 2026-12-29
 

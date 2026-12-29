@@ -3297,3 +3297,32 @@ passed all 14 jobs. Both reported software issues are closed. The
 retain the Debug timeouts and the results of separate checks.
 The untracked editor directory stayed outside the commits. Hardware and
 physical timing qualification remain open.
+
+## Independent review of the December fixes, 2026-12-29
+
+Started at `e4493a722b63443522f1bae54dbfd14ec5e9ce52` on `main` with
+fetched `origin/main` equal (0 ahead, 0 behind), an empty index and only
+untracked `.vscode/`. No parent AGENTS.md was present. Reread the
+[maintenance prompt](prompts/FIX_AUDIT_FINDINGS_2026-12-29.md), current
+contracts and guides, CI workflow and the diff from `f4b3655`. Rechecked
+all paths in the [two peer rows above](#implement-the-two-audit-corrections-2026-12-29).
+Both peers were still clean on main at those exact revisions. Retained
+their separation of primary outcomes and cleanup, without adopting sensor
+timing or EEPROM writes.
+
+The inherited-model core reviewer reproduced the eight original failures on
+`f4b3655` and all 16 passes on entry. The lead confirmed four additional
+failures on entry. A matching profile read or reconciliation discarded
+DISABLED after a 04 recovery mismatch on either base part. The reviewer
+updated `src/TUSB32xOperations.cpp` and `test/test_reset_recovery.cpp`.
+The lead traced the observation, publication and cancellation paths and
+verified all four focused Debug CTests (94,085 reset/recovery checks), the
+standalone tests-OFF Release consumer, version check and workflow guard.
+
+Fresh TI files matched the four archived hashes. Rechecked SLLSEN9F §7.4.3
+p. 14 and Table 7-7 pp. 17–19, SLLSEP2D and SLLSEQ8D Tables 8–11 pp. 17–20
+and SLLSEO5D Tables 6-8 through 6-10 pp. 17–20. No relevant erratum surfaced.
+The base 45 internal-bit zero precheck remains library policy. The three
+pinned sources in the [earlier validation](validation.md#audit-corrections-2026-12-29)
+matched their hashes. Linux regmap masks an already shifted value. The
+Betrusted Try.SRC byte 04 remains reserved under the TI tables.

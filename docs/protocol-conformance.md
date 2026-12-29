@@ -6,6 +6,10 @@ The 29 December 2026 follow-up adds `diagnosticAfterBaseRecovery`,
 use the last independent 45 bit 2 proof across raw reads and interrupted
 profile acquisition. The tests check immediate port invalidation, retained
 generations, write effects, failed-read output and recovery history.
+`publishedProfileAfterRecoveryMismatch` checks both profile read and
+reconciliation on each base part. A matching 04 preserves DISABLED,
+a contrary 00 revokes it and an unqualified recovery byte 05 leaves
+no proof to preserve.
 
 Prompt 37 independently rechecked this matrix against the current implementation
 on 2026-10-29. See [final core review](final-audit.md) for reviewed revision,

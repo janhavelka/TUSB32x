@@ -29,6 +29,8 @@ The [recovery cases](test_reset_recovery.cpp) also cross both base variants
 with the historical, final recovery and diagnostic 45 bytes. The 16 combinations
 check both public termination views. A separate interrupted managed read checks
 that a contradictory bit revokes port usability before result publication.
+Twelve complete managed observations check that publishing a profile preserves
+a matching DISABLED state without clearing an unresolved recovery.
 Prompt 15 adds complete port acquisitions, applicability, coherence and historical
 freshness through the same public owner engine.
 Prompt 16 adds explicit ACK and finite interrupt service, sampled latch evidence,

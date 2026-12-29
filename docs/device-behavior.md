@@ -358,6 +358,12 @@ owner cancels the observation before publication. A later scalar 00 cannot
 restore the proof. Only a complete observation can refresh the profile, and
 an incomplete recovery still needs its own explicit sequence.
 
+After a final 04, a matching complete profile read or reconciliation
+preserves DISABLED. Reconciliation still returns CONFIGURATION_UNKNOWN
+because the recovery sequence remains unresolved. If verification left
+termination UNKNOWN or a contrary read revoked the proof, a later 04
+cannot establish it while that obligation remains.
+
 ## One-shot reset and post-reset proof
 
 For each B/L/A/V variant, R(0A,1) obtains actual valid persistent controls; reject

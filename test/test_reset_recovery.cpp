@@ -137,6 +137,9 @@ struct Fixture {
     auto& id = bus.read(part.address, 0, 8);
     std::memcpy(id.rx, part.is322 ? ID322 : ID320, 8);
     if (!part.base) bus.read(part.address, 0xA0).rx[0] = part.revision;
+    profile(byte0A, byte45, byte08);
+  }
+  void profile(uint8_t byte0A, uint8_t byte45, uint8_t byte08 = 0x80) {
     bus.read(part.address, 8).rx[0] = byte08;
     bus.read(part.address, 9).rx[0] = 0x14;
     bus.read(part.address, 0x0A).rx[0] = byte0A;
@@ -758,6 +761,43 @@ void baseDiagnosticReadBoundaries() {
   }
 }
 
+void publishedProfileAfterRecoveryMismatch() {
+  using State = t::TerminationState;
+  struct Case {
+    uint8_t recovery;
+    uint8_t observed;
+    State expected;
+  };
+  constexpr Case cases[] = {
+      {0x04, 0x04, State::DISABLED},
+      {0x04, 0x00, State::UNKNOWN},
+      {0x05, 0x04, State::UNKNOWN},  // Internal bit at verification left no proof to preserve.
+  };
+  for (const auto& part : {PARTS[0], PARTS[1]}) {
+    for (const bool reconcile : {false, true}) {
+      for (const auto& row : cases) {
+        Fixture f(part);
+        f.initialize();
+        runBaseRecovery(f, 0, row.recovery);
+        t::OperationToken token{};
+        if (reconcile) {
+          f.proof(0x30, row.observed);
+          CHECK(f.device.startReconcile({200, 1000}, token).inProgress());
+        } else {
+          f.profile(0x30, row.observed);
+          CHECK(f.device.startReadProfile({200, 1000}, token).inProgress());
+        }
+        CHECK(f.finish(token, 200).is(reconcile ? t::Err::CONFIGURATION_UNKNOWN : t::Err::OK));
+        const auto result = f.take(token);
+        CHECK(f.bus.complete() && result.hardwareEffect == t::HardwareEffect::NONE);
+        CHECK(result.configuration.rawConfig45 == row.observed);
+        CHECK(result.configuration.terminationState == row.expected);
+        checkBaseEvidence(f, row.expected, true);
+      }
+    }
+  }
+}
+
 void adverseBaseReadBeforePublication() {
   for (const auto& part : {PARTS[0], PARTS[1]}) {
     for (const uint8_t initial : {uint8_t{0}, uint8_t{4}}) {
@@ -790,10 +830,7 @@ void adverseBaseReadBeforePublication() {
       CHECK(!port.invalidated && port.rawValidMask == 3);
 
       f.clearBus();
-      f.bus.read(part.address, 8).rx[0] = 0x80;
-      f.bus.read(part.address, 9).rx[0] = 0x14;
-      f.bus.read(part.address, 0x0A).rx[0] = 0x30;
-      f.bus.read(part.address, 0x45).rx[0] = initial;
+      f.profile(0x30, initial);
       CHECK(f.device.startReadProfile({300, 1000}, token).inProgress());
       for (unsigned i = 0; i < 3; ++i) CHECK(f.device.poll(token, 300).inProgress());
       CHECK(!f.device.portSnapshot().invalidated);
@@ -965,6 +1002,7 @@ int runResetRecoveryChecks() {
   wrappedWaitAndDisabledControls();
   diagnosticAfterBaseRecovery();
   baseDiagnosticReadBoundaries();
+  publishedProfileAfterRecoveryMismatch();
   adverseBaseReadBeforePublication();
   recoveryHistoryAndExplicitRestart();
   resetAcceptanceAndOtherTransitionGate();

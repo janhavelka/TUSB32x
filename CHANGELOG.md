@@ -87,7 +87,8 @@ and [validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-im
   required proof blocks the plan. Reports retain the evidence that stopped it.
 - TUSB320 and TUSB320I now check subsequent register 45 reads against the
   latest termination evidence after dead-battery recovery. A matching read
-  preserves it and a conflicting read immediately invalidates it.
+  preserves it through profile publication and a conflicting read immediately
+  invalidates it. A failed recovery remains unresolved in either case.
 - Closed final integration gaps: Arduino/native-IDF examples now expose primary
   callback-kind evidence for readonly/soak plans, and Arduino rejects further
   commands after suspected USB receive loss while existing owner work continues.
