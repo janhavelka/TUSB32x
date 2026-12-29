@@ -480,7 +480,15 @@ Before writes, capture firmware, configured target, observed profile/trust and
 generations, current coherent attachment and supply assumptions. Stage from the
 proved actual profile, not CLI defaults. Generations remain history.
 CONFIG acquisition/field masks and known raw bytes must agree with the
-observed profile. Successful local validation must report the complete intended
+observed profile.
+
+**Known issue, 29 December 2026.** The fixture runner checks masks, byte
+availability and consistency within PROFILE. It can accept `CONFIG.raw45=4`
+alongside `PROFILE.rd_rp=on` and `disable_rd_rp=0`. The modeled orientation
+plan proceeded to apply and reported PASS with this contradiction. Such a
+report cannot establish that the termination controls agreed.
+
+Successful local validation must report the complete intended
 staging, including consistent raw disable flags, before apply or the staged 30/
 actual 50 ACK experiment. Verify the complete candidate after apply, including
 unchanged fields; status OK alone is insufficient. The same current-edit proof

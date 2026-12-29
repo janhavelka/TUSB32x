@@ -1,5 +1,9 @@
 # TUSB32x preparation audit
 
+For the implemented library, see the [29 December finding review](../audit-review-2026-12-29.md).
+It separates the open software issues from the earlier corrections, test gaps,
+peer comparisons and unresolved hardware questions.
+
 Audit date: **2026-10-23**. The result is an implementation specification and
 promptset. No TUSB32x driver, example firmware or hardware qualification has been
 implemented by this preparation task.
@@ -31,7 +35,7 @@ TUSB32x was initially an empty folder without Git metadata.
 | [TI-hosted implementations](ti-public-implementations.md) | Pinned Linux code, helper semantics, ownership, concrete defects and board/transport limits |
 | [Community implementations](community-public-implementations.md) | Go/Rust drivers, emulator and WIP patch; encodings, unsafe patterns and license evidence |
 | [Additional TI evidence](additional-ti-evidence.md) | Exact electrical/timing conditions, reset/current behavior and source conflicts |
-| [Reference archive](../reference/README.md) | Seven official PDFs with retrieval metadata and SHA-256 checksums |
+| [Reference archive](../reference/README.md) | Seven official PDFs at preparation, eight after stage 2 added TUSB321AI. Each has retrieval metadata and a SHA-256 checksum. |
 | [Public source manifest](../reference/public-implementations.json) | Thirteen pinned files from six repositories with source-byte checksums and attribution |
 | [Archived promptset](../archive/prompts/README.md) | Original execution index and 38 completed implementation prompts |
 | [Preparation validation](promptset-validation.md) | Checks of the promptset and reference artifacts, distinct from library validation |

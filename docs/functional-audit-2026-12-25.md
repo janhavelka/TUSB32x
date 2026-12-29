@@ -2,6 +2,10 @@
 
 2026-12-25 · [`main` at `e500b7f14e94`](https://github.com/janhavelka/TUSB32x/commit/e500b7f14e94867bdcd40da7d9b1832042fd372c)
 
+**Follow-up, 29 December 2026.** The [individual review](audit-review-2026-12-29.md)
+reproduced a post-recovery termination reporting error and a false PASS in
+fixture validation. The conclusion below records the original review.
+
 No hard functional bug was confirmed in the paths reviewed. No code change is recommended on this evidence.
 
 ## Scope and evidence

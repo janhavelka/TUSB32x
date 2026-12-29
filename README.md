@@ -26,6 +26,10 @@ Original TUSB320/I need an explicit reset to refresh attached-current tracking.
 A register read alone cannot establish that refresh. See the guides for exact-part
 supply, VBUS_DET and VCONN limits.
 
+The [29 December audit review](https://github.com/janhavelka/TUSB32x/blob/main/docs/audit-review-2026-12-29.md)
+records two open issues. See [termination evidence after base recovery](docs/device-behavior.md)
+and [contradictory fixture reports](docs/hil-runner.md) before relying on those results.
+
 ## Build and use
 
 Use CMake 3.16+ and a C++17 compiler. Tests default OFF:

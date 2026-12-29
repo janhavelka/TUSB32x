@@ -1,5 +1,9 @@
 # Final audit
 
+The [29 December review](audit-review-2026-12-29.md) checks each finding below
+and records two open software issues discovered during that check. The dates,
+test counts and CI results here refer to the October builds.
+
 ## Current software evidence — 2026-10-29
 
 After the user authorized non-intrusive remote validation, the already completed
@@ -48,7 +52,7 @@ TI/software requirement-to-test mapping. Fresh validation includes these suites.
 | --- | --- | --- |
 | Portable structure, values, errors and builds (1,5,7,8) | Five public headers; TUSB32x.cpp; strict core target and isolated consumer | Validators, constexpr/multiple-TU contracts, independent includes, static Status strings/full detail, allocation sentinels and renamed public consumer PASS. No framework/heap or generator dependency introduced. |
 | Variant/identity/capability gates (2,3,9,10) | findVariant, validateDriverConfig, checkIdentity/checkRevision, validateRange and codecs | All seven configured I2C variants/both addresses; ascending eight-byte signatures; reversed/partial IDs; base A0 and V45 rejection; unknown revision06 and enum errors PASS. Configured model/polarity is never inferred from ID. |
-| Mixed access and silicon encodings (3,4,10,18) | composeWrite, encodeProfileRegister, comparePersistentSettings, validateRawByte | Literal reset08, Try.SRC06 versus reserved04, ACK B5→15/B4→14/06→16, reset-isolated DE→56 and protected45 vectors PASS. Desired staging does not leak into ACK. |
+| Mixed access and silicon encodings (3,4,10,18) | composeWrite, encodeProfileRegister, comparePersistentSettings, validateRawByte | Literal reset08, Try.SRC06 versus reserved04, ACK B5→15/B4→14/06→16 and protected45 vectors PASS. DE→56 checks arithmetic only. An observed DE has reset pending and rejects the write. Settled D6 permits 56. Desired staging does not leak into ACK. |
 | Roles, apply and reconciliation (12,13,18) | planProfile, beginApplyProof, publishConfiguration | Actual changes only; base attached current-only update versus mode rejection; extended disable/mode/6-tick wait/enable; requested-disabled final states; no-op writes NONE; mismatchAndExplicitRecovery establishes KNOWN actual despite desired mismatch and permits new explicit apply. |
 | Reset/recovery history (4,14,18) | reset/recovery phases, unresolved flags and shared proof | everyCallbackFault, everyInterruptionBoundary, recoveryHistoryAndExplicitRestart and unresolvedRecoverySurvivesConsumption PASS. Base recovery remains explicit read/04/31-tick wait/00/read; clear final bits cannot erase interrupted sequence. 322 reset proves semantic DRP, not a full POR image. |
 | Terminal transport (6,9,19) | Protocol invoke/readRegisters/writeRegister and application callback boundary | One normalized terminal callback; scratch RX; clipped positive aggregate timeout; failed attempts counted; full detail; no retries. Both STOP-separated phases share one adapter budget. Callback count is not physical transaction count. Adapter host contracts pass; physical timing remains unqualified. |
@@ -158,7 +162,8 @@ between the counter and receive-loss corrections. Siblings remained read-only.
 
 The counter wrappers are direct calls, not another transport path or scheduler.
 The core, register composer, adapter framing and SDK timeout algorithms did not
-change. The runner still blocks unavailable/saturated counters and retains its
+change. The runner blocks missing adapter counters or a saturated primary
+write count when proving no data writes. It retains its
 foreign-result, identity, loss and cleanup checks.
 
 The USB finding was checked against the installed pinned SDK and official
@@ -213,7 +218,7 @@ software/hardware evidence matrix are recorded in the prompt 38 validation entry
 | --- | --- |
 | Six named TUSB320 variants, primary LAI | Portable C++17 core and explicit variant gates; external transport/time/ownership, retained results/effects, profile/reset/recovery/port/IRQ/raw/health behavior. Host software evidence, not exact-part physical qualification |
 | Partial TUSB322I | Separate identity, read observations, qualified DFP/UFP and reset; advertisement/all 09 writes and direct apply-to-DRP remain unavailable. No invented fault-clear transaction or VCONN application policy |
-| CLI, examples and Python plans | One shared 55-row CLI, ordinary simulated C++ owner, Arduino basic/two-device owner, native-IDF application, bounded observation/fixture runners. Primary callback proof now available; RX loss cannot authorize reconstructed commands |
+| CLI, examples and Python plans | One shared 55-row CLI, ordinary simulated C++ owner, Arduino basic/two-device owner, native-IDF application, bounded observation/fixture runners. Primary callback counts are available. Suspected queue overflow stops further Arduino input under the audited SDK and sole-reader assumptions. |
 | Host/package/local firmware | All 74 Windows registrations covered in Debug/Release by current scoped runs; Doxygen, clean archive consumers, four current Arduino images and two current IDF 5.5.5 images PASS. Exact commands, inputs and artifacts in [final validation](validation.md#prompt-38-final-integration-and-distribution-review) |
 | IDF 6.1 and other unavailable local tools | New S2/S3 image checks BLOCKED by the missing local SDK. Prior 6.1/Linux sanitizer CI evidence retains the earlier tested SHA; it is not final-commit proof |
 | Hardware and release | Flash, serial/HIL, electrical and board scheduling qualification NOT RUN. No release/tag/registry publication. Source gates and application board prerequisites remain mandatory |

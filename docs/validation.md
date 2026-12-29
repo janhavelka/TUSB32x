@@ -4745,3 +4745,35 @@ sanitizers. Exact-commit CI and main synchronization are reported in the handoff
 earlier green runs do not establish that these added tests ran. The campaigns
 are bounded seeded mutations, not exhaustive or coverage-guided fuzzing. SDK
 links and host results do not qualify a physical board.
+
+## Review of audit findings, 2026-12-29
+
+Reviewed [the audit findings](audit-review-2026-12-29.md) on Windows at
+`b407b5121524ff45b1e74867d7bda553846a3bcb` with CMake/CTest 4.2.1, Ninja,
+MinGW GCC 15.2.0 and Python 3.13.12. This is a documentation review with
+independent host probes. The probes use the existing code without changing
+the registered tests.
+
+```text
+cmake -S . -B build/native -G Ninja -DTUSB32X_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/native --config Debug --parallel 5
+ctest --test-dir build/native -C Debug --output-on-failure --output-junit ../audit-tests.xml
+cmake -S examples/host/basic -B build/host-basic -G Ninja -DTUSB32X_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build/host-basic --config Release
+build/host-basic/tusb32x_host_basic.exe
+```
+
+| Check | Result and boundary |
+| --- | --- |
+| Full Debug run | **74/76 PASS, two timeouts.** All 57 tests directly launching built executables passed. `cli_transcript` reached 60.05 s after four checkpoints and `hil_runner` reached 180.01 s during recovery cases. |
+| Isolated reruns | `cli_transcript` passed in 44.58 s. Both isolated `hil_runner` attempts timed out at 180.03 s. Test cases, assertions and time limits were unchanged. |
+| Direct runner | `python tools/test_tusb32x_hil_runner.py -v` passed all 312 cases in 164.662 s. No serial port was opened. |
+| Separate tests-OFF Release consumer | PASS. The simulated owner linked, ran and reported successful owner checks. |
+| Base recovery diagnostic probe | **Reproduced.** Eight of sixteen combinations disagreed with the termination contract. The two public views agreed with one another, giving 16 failed state assertions across those eight cases. All scripted callbacks and control cases passed. |
+| Orientation evidence replay | **Reproduced.** Both the Python peer and the real CLI with simulated callbacks accepted a known conflicting 45 byte. An unknown byte blocked both plans before writes. The report includes the inputs and separate callback counts. |
+| After guide corrections | Rebuilt the README consumer. `tusb32x_compile_contracts`, `tusb32x_package_consumer`, `core_contracts` and `doxygen` passed 4/4. Version check, workflow source guard and eight archived PDF sizes and hashes passed. |
+| Review and link checks | Verified the row counts in the five implementation tables and the execution and preparation sections. `tools/check_package.py`'s `markdown_links` checked 390 local links and fragments in 13 changed files. |
+
+Local test evidence under `build/` is excluded from Git. Historical CI and
+firmware results retain their recorded revisions. No new firmware image,
+board, physical timing, serial or electrical qualification is claimed.

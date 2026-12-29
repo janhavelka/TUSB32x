@@ -3164,3 +3164,34 @@ and independent replay checks also passed.
 The checked unit is committed on the execution branch first. The final handoff
 records its CI run and commit, the main merge, push and verified upstream equality
 without adding a self-referencing hash update. Hardware remains NOT RUN.
+
+## Review of audit findings, 2026-12-29
+
+Maintenance on `main` started at `b407b5121524ff45b1e74867d7bda553846a3bcb`,
+clean and equal to fetched `origin/main` (0 ahead, 0 behind). The parent
+`../AGENTS.md` was absent. Untracked editor files appeared during review
+and were excluded. The [December report](functional-audit-2026-12-25.md)
+landed in `36e8db8` against `e500b7f`. No source or test changed in that range
+through the entry commit. The archived execution branch was left intact.
+
+Three read-only reviewers using the inherited model checked core and silicon,
+CLI and runner, and SDK adapters and applications. The lead checked history,
+package and validation tooling, current tests, and `.github/workflows/ci.yml`,
+reviewed the evidence, reproduced the two exceptions and owned all edits.
+The [individual dispositions](audit-review-2026-12-29.md) cover the published
+findings and related preparation and execution notes. No runtime, test,
+version, silicon gate or workflow change was requested or made.
+
+Fresh peer comparisons were read-only. Both were clean on local main.
+For each, checked AGENTS.md, `.github/workflows/ci.yml`, the December
+functional audit and follow-up review in addition to the paths below.
+
+| Peer | Files and decision |
+| --- | --- |
+| TMP1x2 `04c73cdd60b8dc29c44a24bd3bfe2410a175dcc5` | `include/TMP1x2/TMP1x2.h`, `src/TMP1x2Operations.cpp`, `examples/common/Tmp1x2Cli.cpp`, `test/cli/test_cli.cpp`, `tools/hil_tmp1x2_runner.py` and `tools/test_hil_tmp1x2_runner.py`. Keep dated findings, command evidence and explicit delivery. Sensor timing and profile restoration do not transfer. |
+| 24Cxx `c5e3f616599706759f9fcba0ba5e74f395fd6c4b` | `include/EEPROM24Cxx/EEPROM24Cxx.h`, `src/EEPROM24Cxx.cpp`, `examples/common/Eeprom24CxxCli.cpp`, `test/test_cli/test_cli.cpp`, `tools/hil_runner.py` and `tools/test_hil_runner.py`. Use a control and an altered response to isolate a false pass. EEPROM scratch and transfer policies are device-specific. |
+
+[Local checks](validation.md#review-of-audit-findings-2026-12-29) separate
+registered timeouts from direct execution. Post-recovery termination evidence
+and contradictory CONFIG evidence remain open. No board or release work was
+performed. The handoff records the review commit and final synchronization.

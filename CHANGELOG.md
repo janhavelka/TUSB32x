@@ -14,6 +14,9 @@ and [validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-im
 
 ### Added
 
+- Documented two open issues found while checking past audits. Base recovery
+  can leave stale termination evidence after a diagnostic read. The fixture
+  runner can accept conflicting raw and decoded termination data.
 - Added repeatable fuzz tests with transfer, output, serial-session and archive
   faults. Registered them in native/Python checks and the existing Linux sanitizer
   job. Tests use existing tools and require no hardware or SDK installation.

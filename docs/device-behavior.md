@@ -350,6 +350,13 @@ The final zero control proves base termination ENABLED. Final 04 proves DISABLED
 but leaves sequence history unresolved; nonzero internal bits leave termination
 UNKNOWN. This scalar observation does not replace the historical full profile.
 
+**Known issue, 29 December 2026.** A subsequent diagnostic read of 45 compares
+bit 2 with the historical profile byte. When recovery changed that bit, the
+driver can keep a contradicted termination state or discard a matching one.
+Treat the cached state as unreliable in that interval. A successful complete
+reconciliation can refresh current profile evidence. It cannot certify an
+incomplete recovery sequence.
+
 ## One-shot reset and post-reset proof
 
 For each B/L/A/V variant, R(0A,1) obtains actual valid persistent controls; reject

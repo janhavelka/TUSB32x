@@ -26,9 +26,10 @@ that a driver, firmware build or hardware test exists.
 | One programming-section citation was used for all variants | An implementer could read the wrong generation's programming contract | Cite base §7.5, LI/HI and LAI/HAI §7.4, and TUSB322I §6.5 separately. |
 
 The missing sequence is explicit in [TI SLLSEN9F §7.4.3, printed page 14](https://www.ti.com/lit/ds/symlink/tusb320.pdf).
-Its register table on page 19 also reserves the internal bits for TI. Requiring
-those bits to read as their documented zero default before the literal writes
-avoids inventing an internal-bit repair. The library uses its existing fresh-time
+Its register table on page 19 reserves bits 1:0 for TI and gives no numeric
+default for them. The zero precheck before the literal writes is a conservative
+library rule. The [29 December review](../audit-review-2026-12-29.md) corrects
+the earlier attribution of that value to TI. The library uses its existing fresh-time
 anchor and 1 ms software margin, so this 30 ms minimum requires 31 elapsed integer
 ticks. A final zero read cannot prove that an interrupted sequence occurred.
 
