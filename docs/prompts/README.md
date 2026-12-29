@@ -22,3 +22,10 @@ affected public guide; do not rerun the archived promptset by default.
 The [final audit](../final-audit.md) and [validation record](../validation.md)
 distinguish software checks from firmware builds and physical qualification.
 Completed implementation does not mean every board or silicon capability is qualified.
+
+## Standalone maintenance
+
+[Fix the two 29 December 2026 audit findings](FIX_AUDIT_FINDINGS_2026-12-29.md)
+is a single implementation prompt. It covers termination evidence after base
+recovery and fixture validation of raw register bytes against observed settings.
+Run it only when requested. It includes regression cases and an independent review.

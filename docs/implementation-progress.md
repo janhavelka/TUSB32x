@@ -3195,3 +3195,27 @@ functional audit and follow-up review in addition to the paths below.
 registered timeouts from direct execution. Post-recovery termination evidence
 and contradictory CONFIG evidence remain open. No board or release work was
 performed. The handoff records the review commit and final synchronization.
+
+## Maintenance prompt for the audit corrections, 2026-12-29
+
+The review landed in `1ed1bd8b1d6a005ffe7d53789d37c0b888c25f66`. At the start
+of prompt drafting, `main` matched fetched `origin/main` (0 ahead, 0 behind).
+Only the unrelated untracked `.vscode/` directory was present. The parent
+AGENTS.md was absent. This is [one standalone maintenance prompt](prompts/FIX_AUDIT_FINDINGS_2026-12-29.md).
+The two fixes use separate code and test files and share one integration
+review. Neither fix has been implemented by this documentation change.
+
+Rechecked both peer revisions and every code, CLI, test and runner path in
+the preceding table, plus each AGENTS.md and `.github/workflows/ci.yml`.
+Both peers were still clean on main. Retained TMP1x2's explicit result
+delivery and 24Cxx's independent failure and restoration checks. Their
+device-specific timing and restore procedures do not apply here.
+
+Read-only reviewers using the inherited model checked the core and runner
+requirements separately. A third reviewer checked the prompt. The lead
+verified the register and profile tables against the current codecs, CLI
+output and runner fixtures, and checked the commands against
+`test/CMakeLists.txt`, `tools/validate.py` and the workflow. The two CTest
+filters selected four registrations each in the Debug inventory. Local
+Markdown link, symbol and whitespace checks passed. No implementation
+tests, firmware or hardware work ran for this prompt-only change.
