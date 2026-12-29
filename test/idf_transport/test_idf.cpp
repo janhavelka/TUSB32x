@@ -8,10 +8,10 @@
 #include <cstring>
 #include <limits>
 
-/// @brief Concrete identities exist only in the host fixture; the adapter sees opaque handles.
-struct i2c_master_bus_t { unsigned identity; };
+/// @brief The adapter sees only the address of each opaque host object.
+struct i2c_master_bus_t {};
 /// @brief Two native targets deliberately share one serialized physical bus context.
-struct i2c_master_dev_t { unsigned identity; };
+struct i2c_master_dev_t {};
 
 namespace {
 using TUSB32x::Err;
@@ -24,14 +24,13 @@ unsigned failures = 0;
   ++failures; std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #condition); \
 } } while (false)
 
-i2c_master_bus_t nativeBus{1};
-i2c_master_dev_t nativeDevice{2};
-i2c_master_dev_t secondDevice{3};
+i2c_master_bus_t nativeBus;
+i2c_master_dev_t nativeDevice;
+i2c_master_dev_t secondDevice;
 
 /// @brief Script finite synchronous calls and independent clock movement, without physical I2C.
 struct RecordingSdk {
   uint64_t physicalUs = 123456;
-  int core = 0;
   bool isr = false;
   BusContext* bus = nullptr;
   unsigned transmits = 0;
@@ -271,7 +270,7 @@ void localRejections() {
       CHECK(validated.is(scenario == 17 ? Err::I2C_BUS : Err::I2C_ERROR));
       CHECK(sdk.transmits == 0 && sdk.receives == 0);
     }
-    auto status = TUSB32x::Status::Ok();
+    TUSB32x::Status status;
     if (scenario <= 18) status = adapter::write(0x47, data, 2, 1000, &context);
     else if (scenario == 19) status = adapter::write(0x47, data, 2, 1000, nullptr);
     else if (scenario == 20) status = adapter::write(0x47, nullptr, 2, 1000, &context);
@@ -603,7 +602,7 @@ void esp_rom_delay_us(uint32_t duration) {
   sdk.guardUs += duration;
   sdk.physicalUs += duration;
 }
-int xPortGetCoreID() { return sdk.core; }
+int xPortGetCoreID() { return 0; }
 bool xPortInIsrContext() { return sdk.isr; }
 
 /// @brief Execute the real adapter against finite scripted SDK calls, with no board claims.

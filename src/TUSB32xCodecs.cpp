@@ -467,7 +467,7 @@ Status composeWrite(const WriteRequest& request, const WriteEvidence& evidence, 
   status = actualFields(*info, request.reg, evidence.actual, actual);
   if (!status.ok()) return status;
   // Internal-zero qualification is the L/A documented default and conservative B policy.
-  // Even perfect preservation arithmetic cannot qualify an abnormal internal image.
+  // Every permitted 45 write therefore preserves bits 1:0 at zero.
   if ((request.reg == 0x0A && actual.resetRequested) ||
       (request.reg == 0x45 && (evidence.actual & INTERNAL_45) != 0)) return unknownEvidence();
 
@@ -488,7 +488,6 @@ Status composeWrite(const WriteRequest& request, const WriteEvidence& evidence, 
   switch (request.intent) {
     case WriteIntent::SETTINGS:
       if (modeChanges) return unknownEvidence();
-      if (request.reg == 0x45) value |= static_cast<uint8_t>(evidence.actual & INTERNAL_45);
       break;
     case WriteIntent::ACK_IRQ:
       value = static_cast<uint8_t>(retained | IRQ_W1C);

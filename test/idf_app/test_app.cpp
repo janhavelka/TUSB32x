@@ -14,11 +14,11 @@
 #include <vector>
 
 /// @brief Opaque SDK identities are concrete only in this recording host fixture.
-struct i2c_master_bus_t { unsigned identity = 1; };
+struct i2c_master_bus_t {};
 /// @brief Exactly one owned device belongs to the owned controller.
-struct i2c_master_dev_t { unsigned identity = 2; };
+struct i2c_master_dev_t {};
 /// @brief Event-queue identity outlives every application callback.
-struct RecordingQueue { unsigned identity = 3; };
+struct RecordingQueue {};
 
 namespace {
 unsigned checks = 0;
@@ -52,13 +52,9 @@ struct Backend {
   bool gpioConfigFails = false;
   bool overflowAfterRead = false;
   esp_err_t txError = ESP_OK;
-  esp_err_t rxError = ESP_OK;
   unsigned newBusCalls = 0;
-  unsigned addDeviceCalls = 0;
   unsigned removeDeviceCalls = 0;
   unsigned deleteBusCalls = 0;
-  unsigned uartConfigCalls = 0;
-  unsigned uartPinCalls = 0;
   unsigned uartInstallCalls = 0;
   unsigned uartDeleteCalls = 0;
   unsigned uartReads = 0;
@@ -68,7 +64,6 @@ struct Backend {
   unsigned transmits = 0;
   unsigned receives = 0;
   unsigned writes = 0;
-  unsigned gpioCalls = 0;
   unsigned gpioReads = 0;
   uint8_t pointer = 0;
   std::size_t txCapacity = 256;
@@ -132,14 +127,12 @@ bool uart_is_driver_installed(uart_port_t port) {
   return sdk.uartAlive;
 }
 esp_err_t uart_param_config(uart_port_t port, const uart_config_t* config) {
-  ++sdk.uartConfigCalls;
   CHECK(port == UART_NUM_0 && config != nullptr);
   CHECK(config->baud_rate == 115200 && config->data_bits == UART_DATA_8_BITS);
   CHECK(config->flow_ctrl == UART_HW_FLOWCTRL_DISABLE);
   return sdk.uartConfigFails ? ESP_ERR_INVALID_ARG : ESP_OK;
 }
 esp_err_t uart_set_pin(uart_port_t port, int tx, int rx, int rts, int cts) {
-  ++sdk.uartPinCalls;
   CHECK(port == UART_NUM_0 && tx == TUSB32X_UART_TX && rx == TUSB32X_UART_RX);
   CHECK(rts == UART_PIN_NO_CHANGE && cts == UART_PIN_NO_CHANGE);
   return sdk.uartPinFails ? ESP_ERR_INVALID_ARG : ESP_OK;
@@ -216,7 +209,6 @@ esp_err_t i2c_new_master_bus(const i2c_master_bus_config_t* config,
 }
 esp_err_t i2c_master_bus_add_device(i2c_master_bus_handle_t bus,
     const i2c_device_config_t* config, i2c_master_dev_handle_t* device) {
-  ++sdk.addDeviceCalls;
   CHECK(bus == &nativeBus && sdk.busAlive && config != nullptr && device != nullptr);
   CHECK(config->device_address == TUSB32X_ADDRESS && config->dev_addr_length == I2C_ADDR_BIT_LEN_7);
   CHECK(config->scl_speed_hz == TUSB32X_BUS_HZ && !config->flags.disable_ack_check);
@@ -267,10 +259,9 @@ esp_err_t i2c_master_receive(i2c_master_dev_handle_t device, uint8_t* data,
               sdk.pointer == 9 ? 0x94 : 0;
   sdk.microseconds += 50;
   if (sdk.identityFails && sdk.pointer == 0 && length == 8) return ESP_ERR_TIMEOUT;
-  return sdk.rxError;
+  return ESP_OK;
 }
 esp_err_t gpio_config(const gpio_config_t* config) {
-  ++sdk.gpioCalls;
   CHECK(config && config->mode == GPIO_MODE_INPUT && config->intr_type == GPIO_INTR_DISABLE);
   CHECK(tusb32x_idf::BoardConfig::irq >= 0);
   CHECK(config->pin_bit_mask == (UINT64_C(1) <<
@@ -278,7 +269,7 @@ esp_err_t gpio_config(const gpio_config_t* config) {
   return sdk.gpioConfigFails ? ESP_ERR_INVALID_ARG : ESP_OK;
 }
 int gpio_get_level(gpio_num_t pin) { ++sdk.gpioReads; CHECK(pin >= 0); return 1; }
-esp_err_t gpio_reset_pin(gpio_num_t pin) { ++sdk.gpioCalls; CHECK(pin >= 0); return ESP_OK; }
+esp_err_t gpio_reset_pin(gpio_num_t pin) { CHECK(pin >= 0); return ESP_OK; }
 int xPortGetCoreID() { return 0; }
 bool xPortInIsrContext() { return false; }
 int64_t esp_timer_get_time() { return static_cast<int64_t>(sdk.microseconds); }

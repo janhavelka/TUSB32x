@@ -365,8 +365,7 @@ Status TUSB32x::planProfile(const DeviceProfile& candidate, ProfileWrite (&write
   if (_config.variant == Variant::TUSB322I &&
       (fields08 != 0 || fields09 != 0 || (modeChanges && candidate.portMode == PortMode::DRP)))
     return error(Err::UNSUPPORTED_FEATURE);
-  if (rdRpChanges && (!_rdRpWriteImageValid || (_configuration.rawConfig45 & 0x03U) != 0))
-    return error(Err::CONFIGURATION_UNKNOWN);
+  if (rdRpChanges && !_rdRpWriteImageValid) return error(Err::CONFIGURATION_UNKNOWN);
   if (fields0A != 0 && !_modeWriteImageValid) return error(Err::CONFIGURATION_UNKNOWN);
 
   uint8_t image08 = _configuration.rawConfig08;

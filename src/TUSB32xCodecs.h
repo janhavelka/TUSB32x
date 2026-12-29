@@ -1,7 +1,7 @@
 /// @file TUSB32xCodecs.h
 /// @brief Private pure field encoding, semantic comparison and qualified write composition.
 /// @details No function invokes transport, allocates, retains arguments or mutates device/owner
-/// state. These helpers neither perform nor authorize skipping the later owner procedures.
+/// state. The owner engine enforces the required device procedures.
 /// All loops traverse at most seven variant entries or four debounce choices.
 #pragma once
 
@@ -90,8 +90,8 @@ Status comparePersistentSettings(Variant variant, uint8_t reg, uint8_t left, uin
 /// @param[out] out Composed data byte, unchanged on error; caller supplies the register pointer.
 /// @return OK with no I2C, allocation, waits or state mutation. SETTINGS cannot change mode;
 /// dedicated mode/recovery intents require their procedure proofs. ACK/reset ignore desired.
-/// Ordinary outputs exclude IRQ/reset, RO and reserved bits; 45 preserves protected internal bits
-/// after qualification. The later engine still owns timing, ordering, admission and verification.
+/// Ordinary outputs exclude IRQ/reset, RO and reserved bits. Writes to 0x45 preserve bits 1:0
+/// at their qualified zero value. The owner engine handles timing, ordering and verification.
 Status composeWrite(const WriteRequest& request, const WriteEvidence& evidence, uint8_t& out);
 
 }  // namespace detail

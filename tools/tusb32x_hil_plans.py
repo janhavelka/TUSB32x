@@ -307,7 +307,7 @@ def run_plan(session, plan, expected=None, clock=time.monotonic, sleep=time.slee
             zero = _payload(command("job step 0", end_by=end_by), "JOB")
             if statistics() != before or zero["last_poll_callbacks"] != "0":
                 raise PlanFailure("zero callback budget performed transport")
-        for turn in range(32):
+        for _ in range(32):
             if session.operation.complete:
                 break
             previous = statistics()
@@ -332,7 +332,6 @@ def run_plan(session, plan, expected=None, clock=time.monotonic, sleep=time.slee
         if result["code"] != "OK" or result["effect"] != "NONE":
             raise PlanFailure(f"{text} payload: {result['code']} effect={result['effect']}")
         no_writes()
-        return result
 
     def observe():
         """Require current valid fields; detached is useful, historical time alone is not."""

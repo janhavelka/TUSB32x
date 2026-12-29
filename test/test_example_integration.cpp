@@ -25,7 +25,6 @@ struct Fixture {
   t::TUSB32x device{};
   uint64_t now = 100;
   bool stalled = true;
-  unsigned outputCalls = 0;
   std::size_t outputBytes = 0;
   t::DriverConfig config{};
   tusb32x_cli::Platform platform{};
@@ -34,7 +33,6 @@ struct Fixture {
   static std::size_t output(const char* data, std::size_t length, void* user) {
     auto& fixture = *static_cast<Fixture*>(user);
     CHECK(data != nullptr && length <= tusb32x_cli::ConsoleBuffer::DRAIN_BUDGET);
-    ++fixture.outputCalls;
     if (fixture.stalled) return 0;
     fixture.outputBytes += length;
     return length;

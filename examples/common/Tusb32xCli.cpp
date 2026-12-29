@@ -375,12 +375,11 @@ void Cli::tick() {
   }
   const bool pollRejected = !pollStatus.ok() && !pollStatus.inProgress() &&
       _driver.progress().state == t::OperationState::ACTIVE;
-  if (_stepReport) {
+  if (_stepExplicit) {
     jobOutput(_stepRequest, pollStatus);
     close(_stepRequest, pollRejected ? pollStatus : t::Status::Ok(), _driver.progress().token);
-    _stepReport = false;
+    _stepExplicit = false;
   } else if (pollRejected) jobOutput(_operationRequest, pollStatus);
-  _stepExplicit = false;
   announceCompletion();
   helpStep();
   _console.drain(_platform.write, _platform.user);
@@ -684,7 +683,6 @@ Cli::Response Cli::dispatch(char (&tokens)[12][33], std::size_t count, Request& 
       _stepExplicit = true;
       _stepBudget = static_cast<uint8_t>(budget);
       _stepRequest = request;
-      _stepReport = true;
       response.action = "LOCAL";
       response.payload = Payload::NONE;
       response.deferred = true;
@@ -749,7 +747,6 @@ Cli::Response Cli::dispatch(char (&tokens)[12][33], std::size_t count, Request& 
   if (equal(command, "hilmark")) {
     if (count != 2 || !nonce(tokens[1])) return invalid();
     std::strcpy(_nonce, tokens[1]);
-    response.action = "LOCAL";
     response.marker = true;
     return response;
   }
@@ -831,10 +828,9 @@ Cli::Response Cli::dispatch(char (&tokens)[12][33], std::size_t count, Request& 
   // Remaining implemented rows are fixed profile control getters/setters.
   if (count > 2) return invalid();
   auto candidate = _staged;
-  bool on = false;
-  uint32_t value = 0;
   if (count == 2) {
     const char* arg = tokens[1];
+    uint32_t value = 0;
     if (equal(command, "mode")) {
       if (equal(arg, "port")) candidate.portMode = t::PortMode::FOLLOW_PORT_PIN;
       else if (equal(arg, "dfp")) candidate.portMode = t::PortMode::DFP;
@@ -868,6 +864,7 @@ Cli::Response Cli::dispatch(char (&tokens)[12][33], std::size_t count, Request& 
         default: response.status = error(t::Err::UNSUPPORTED_FEATURE); return response;
       }
     } else {
+      bool on = false;
       if (!enabled(arg, on)) return invalid();
       if (equal(command, "ufpaccessory")) candidate.disableUfpAccessory = !on;
       else if (equal(command, "termination")) candidate.disableTerm = !on;

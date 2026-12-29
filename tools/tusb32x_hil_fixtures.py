@@ -206,7 +206,6 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
     previous_time = clock()
     dirty = False
     hardware_cleanup = "NOT RUN"
-    baseline = None
     fields = _profile_fields(plan.variant)
     controls = [key for key in ("termination", "rd_rp") if fields & PROFILE_COMMANDS[key][1]]
     sequence = -1
@@ -217,7 +216,6 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         "fixture_progress", {"transitions": 0, "operations": 0, "mutation_requests": 0})
     artifacts.metadata["plan"] = plan.describe()
     artifacts.metadata["fixture"] = setup
-    artifacts.metadata["fixture_progress"] = summary
     evidence = artifacts.metadata.setdefault("fixture_observations", {}).setdefault(group_name, {})
     cleanups = artifacts.metadata.setdefault("fixture_cleanups", {})
     cleanups[group_name] = "NOT RUN"
@@ -236,10 +234,10 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         previous_time = now
         return min(deadline, bound, now + plan.command_timeout)
 
-    def command(text, code="OK", limit=None):
+    def command(text, *, limit=None):
         """Require exact delivery status; Session validates schemas and attribution."""
         response = session.command(text, min(end_by(), limit or deadline))
-        if response.end is None or response.end["code"] != code:
+        if response.end is None or response.end["code"] != "OK":
             status = response.end or response.ack
             raise PlanFailure(f"{text}: {status['code']} detail={status['detail']}")
         return response
@@ -413,8 +411,7 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         artifacts.checkpoint()
         return port, detail
 
-    def physical(name, instruction, expect=None, mask=0, partner=None, *, observe=True,
-                 external=False):
+    def physical(name, instruction, expect=None, mask=0, *, observe=True, external=False):
         """Checkpoint a bounded operator transition, then compare fresh device evidence.
 
         Ready attests the exact declared target, wiring, unchanged measured supply,
@@ -427,7 +424,7 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         if session.valid:
             target()
         step = {"id": name, "instruction": instruction, "fixture": setup["id"],
-                "partner": partner or setup["partner"], "supply_mv": setup["supply_mv"],
+                "partner": setup["partner"], "supply_mv": setup["supply_mv"],
                 "expect": expect or {}}
         if external:
             dirty = True
@@ -639,7 +636,7 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
                 actual[key] != desired[key] for key, (_, bit) in PROFILE_COMMANDS.items()
                 if fields & bit):
             expected = "CONFIGURATION_MISMATCH"
-        return operation("reconcile", expected_code=expected, label="reconcile")
+        operation("reconcile", expected_code=expected, label="reconcile")
 
     def unchanged_after_raw(require_unknown=False):
         """A successful unrelated identity-byte read cannot repair trust or cached freshness."""
@@ -661,7 +658,7 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         desired = _payload(saved, "PROFILE", "desired")
         config = _payload(saved, "CONFIG")
         before = _payload(command("bus"), "BUS")
-        result, detail = operation("reset", True, label="reset")
+        _, detail = operation("reset", True, label="reset")
         after_bus = _payload(command("bus"), "BUS")
         artifacts.metadata["reset_adapter"] = {"before": before, "after": after_bus}
         if before["adapter_available"] == "1" and (

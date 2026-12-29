@@ -124,3 +124,12 @@ covered all nine suite families and returned exit 2 with hardware NOT RUN.
 The package boundary suites passed 41 contract tests and 42 archive tests.
 The new negative case modifies both manifests together and verifies that
 a repository-only engineering contract still cannot enter a package.
+
+The Windows cleanup run passed 76 distinct CTests in each of Debug and
+Release, including 325 runner cases per configuration. After the last
+register simplification, both builds passed all 67 native, contract,
+Doxygen and package cases again, plus the compiled CLI transcript.
+A separate Release build with tests off ran the simulated host example.
+The CLI comparison produced identical output and callback counts for
+31 requests. All 77 files in the local archive matched the source tree,
+and the extracted C++ consumer passed. No physical hardware was used.

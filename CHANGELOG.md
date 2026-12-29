@@ -31,6 +31,12 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Clarified device selection, hardware limits and SDK prerequisites. Repository
   links in packaged guides now follow the maintained branch.
 
+### Removed
+
+- Removed redundant register checks and masking, duplicate CLI step state,
+  unused runner arguments and redundant test bookkeeping. Public driver
+  interfaces and CLI records are unchanged.
+
 ### Fixed
 
 - A matching register `0x45` read preserves the latest TUSB320/I termination

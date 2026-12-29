@@ -28,14 +28,12 @@ struct Sink {
   std::string bytes;
   std::size_t calls = 0;
   std::size_t maximumOffer = 0;
-  std::size_t lastOffer = 0;
   std::size_t acceptLimit = Console::DRAIN_BUDGET;
   bool invalidCount = false;
 
   static std::size_t write(const char* data, std::size_t length, void* context) {
     auto& sink = *static_cast<Sink*>(context);
     ++sink.calls;
-    sink.lastOffer = length;
     if (length > sink.maximumOffer) sink.maximumOffer = length;
     CHECK(length != 0);
     CHECK(length <= Console::DRAIN_BUDGET);

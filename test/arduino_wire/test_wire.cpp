@@ -21,7 +21,6 @@ unsigned failures = 0;
 /// @brief One terminal transaction script; counts are observable API calls, not wire events.
 struct RecordingSdk {
   uint64_t physicalUs = 123456;
-  int core = 0;
   bool isr = false;
   Context* context = nullptr;
   uint16_t timeout = 71;
@@ -499,7 +498,7 @@ int64_t esp_timer_get_time() {
   return sampled;
 }
 void esp_rom_delay_us(uint32_t duration) { sdk.guardUs += duration; sdk.physicalUs += duration; }
-int xPortGetCoreID() { return sdk.core; }
+int xPortGetCoreID() { return 0; }
 bool xPortInIsrContext() { return sdk.isr; }
 
 /// @brief Run observable adapter behavior without a physical controller or installed SDK.

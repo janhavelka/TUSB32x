@@ -25,11 +25,9 @@ struct Backend {
   unsigned beginCalls = 0;
   unsigned endCalls = 0;
   unsigned transmitCalls = 0;
-  unsigned receiveCalls = 0;
   unsigned gpioCalls = 0;
   unsigned taskCalls = 0;
   unsigned writes = 0;
-  unsigned reads = 0;
   uint8_t pointer = 0;
   std::size_t remaining = 0;
   std::size_t offset = 0;
@@ -93,7 +91,6 @@ uint8_t TwoWire::endTransmission(bool stop) {
 }
 std::size_t TwoWire::requestFrom(uint8_t, std::size_t length, bool stop) {
   CHECK(stop && backend.initialized);
-  ++backend.receiveCalls;
   backend.microseconds += 100;
   backend.offset = 0;
   backend.remaining = length;
@@ -107,7 +104,6 @@ std::size_t TwoWire::requestFrom(uint8_t, std::size_t length, bool stop) {
 int TwoWire::read() {
   if (backend.remaining == 0) return -1;
   --backend.remaining;
-  ++backend.reads;
   constexpr uint8_t identity[] = {0x30, 0x32, 0x33, 0x42, 0x53, 0x55, 0x54, 0};
   if (backend.pointer == 0) return identity[backend.offset++];
   return backend.pointer == 0xA0 ? 2 : backend.pointer == 9 ? 0x94 : 0;

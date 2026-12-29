@@ -1371,14 +1371,14 @@ def trace_vectors(records):
             for record in records]
 
 
-def native_turn_operation(host, command, *, code="OK"):
+def native_turn_operation(host, command):
     """Complete observation-mode work through finite real owner turns and retain its result."""
     admitted = host.command(command, command.split()[0], wait=False)
     token = payload(admitted, "ACK")["token"]
     for _ in range(192):
         host.command("job status", "job.status")
         if token in host.completed:
-            return host.completion(token, code=code)
+            return host.completion(token)
     raise AssertionError("modeled operation exceeded its finite owner-turn bound")
 
 
@@ -1584,7 +1584,7 @@ def exercise_recovery_failures(executable):
 
 def exercise_termination_controls(executable):
     """Prove LAI 0A.disableTerm and 45.disableRdRp independently gate termination evidence."""
-    with recovery_host(executable) as (host, _trace):
+    with recovery_host(executable) as (host, _):
         host.command("bind", "bind")
         operation(host, "init", "init")
         host.command("current 3a0", "current")

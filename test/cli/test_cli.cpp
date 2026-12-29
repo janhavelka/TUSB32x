@@ -903,12 +903,10 @@ void applicationRecordOrdering() {
   CHECK(end != std::string::npos);
   CHECK(fixture.output.find("APP next=OK\n") > end);
   CHECK(fixture.bus.calls == 0);
-  fixture.writeLimit = 0;
   const std::string record = "APP " + std::string(500, 'x') + "\n";
   for (unsigned i = 0; i < 20; ++i)
     (void)fixture.cli.enqueueApplicationRecord(record.data(), record.size());
   CHECK(fixture.cli.console().droppedRecords() > 0);
-  fixture.writeLimit = 256;
   fixture.flush();
   CHECK(fixture.output.find("TUSB LOSS ") != std::string::npos);
   CHECK(fixture.bus.calls == 0);

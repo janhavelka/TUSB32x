@@ -42,3 +42,14 @@ Verified 509 local and repository links, all eight archived TI hashes,
 55 CLI command rows, 33 record schemas and seven sample records. All three
 documented fixture dry runs reported hardware NOT RUN. The package guard's
 new negative case reproduced the missing exclusion and passed after the fix.
+
+Committed the documentation and package changes as
+`cb325ab5c34eb70982b765a53e82cd12aa1e5efe` on `main`. After the push and
+fetch, `origin/main` matched with zero commits ahead or behind. CI run
+`52565583323` passed all 14 jobs on that commit.
+
+The code review removed a redundant register `0x45` mask and duplicate
+check, merged the two CLI step flags and removed unused parser, runner and
+test state. The write composer still rejects unqualified internal bits.
+All 1,433 assertion expressions in the edited C++ tests are unchanged.
+The public headers, package file list, workflows and timeouts are unchanged.

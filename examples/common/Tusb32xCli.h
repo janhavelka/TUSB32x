@@ -217,10 +217,9 @@ class Cli {
   TUSB32x::OperationToken _operationToken{};
   bool _completionAnnounced = false;
   bool _automatic = true;
-  bool _stepExplicit = false;
+  bool _stepExplicit = false;  ///< A step overrides auto and gets JOB/END even at zero budget.
   uint8_t _stepBudget = 1;
   Request _stepRequest{};
-  bool _stepReport = false;
   void execute(const char* line, bool poisoned);
   bool sessionAvailable();
   void sessionNotice();

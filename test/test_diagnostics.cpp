@@ -85,7 +85,6 @@ struct Fixture {
   t::DriverConfig config{};
   const Part& part;
   bool inspectInvalidation = false;
-  bool expectOrdinaryWrite = true;
   // Explicit fake W1C acceptance, even when the terminal callback returns error.
   // No IRQ timing or fault-clear behavior is inferred from this latch model.
   bool clearIrqOnWrite = false;
@@ -103,11 +102,9 @@ struct Fixture {
       CHECK(port.sequence == f.historical.sequence &&
             port.observedUptimeMs == f.historical.observedUptimeMs &&
             port.observedTimeValid == f.historical.observedTimeValid);
-      if (f.expectOrdinaryWrite) {
-        CHECK(f.device.configurationSnapshot().state == t::ConfigurationState::UNKNOWN);
-        CHECK(f.device.diagnostics().configurationState == t::ConfigurationState::UNKNOWN);
-        CHECK(f.device.diagnostics().configurationWriteUnresolved);
-      }
+      CHECK(f.device.configurationSnapshot().state == t::ConfigurationState::UNKNOWN);
+      CHECK(f.device.diagnostics().configurationState == t::ConfigurationState::UNKNOWN);
+      CHECK(f.device.diagnostics().configurationWriteUnresolved);
     }
     const auto status = Fake::write(address, tx, length, timeout, &f.fake);
     if (f.clearIrqOnWrite && length == 2 && tx[0] == 9 && (tx[1] & 0x10U) != 0)
