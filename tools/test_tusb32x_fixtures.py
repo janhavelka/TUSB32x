@@ -36,10 +36,15 @@ def setup_for(variant="tusb320lai"):
 class FixturePeer(PlanPeer):
     """Reactive wire target with independently controlled connector, current and IRQ state."""
 
-    def __init__(self, clock):
+    def __init__(self, clock, variant="tusb320lai"):
         """Separate saved local staging from actual profile and physical observations."""
         super().__init__(clock)
-        self.core_profile["duty"] = "50"
+        self.variant = variant
+        base = variant in {"tusb320", "tusb320i"}
+        self.address = 0x60 if base else 0x47
+        self.profile_fields = 0x9B if base else (0x7F if variant == "tusb322i" else 0xFF)
+        self.staged["debounce"] = "116" if base else "118"
+        self.core_profile.update(duty="50", debounce=self.staged["debounce"])
         self.applied_profile = None
         self.desired_profile = None
         self.desired_generation = 0
@@ -64,7 +69,6 @@ class FixturePeer(PlanPeer):
         self.reset_count = 0
         self.success_effect = {}
         self.reset_evidence = "COMPLETED"
-        self.profile_fields = 255
 
     def physical(self, attachment, *, orientation="CC1", current="DEFAULT", accessory="NONE",
                  irq=None):
@@ -87,29 +91,51 @@ class FixturePeer(PlanPeer):
             self.irq_pending = bool(irq)
 
     def _profile(self, request):
-        """Publish actual, desired and applied profiles without adopting unrelated staging."""
-        raw09 = {"30": 0, "40": 2, "50": 4, "60": 6}[self.core_profile["duty"]]
-        rows = [record("CONFIG", request, self.nonce, raw_valid_mask=15,
+        """Build raw register images independently from the modeled device's actual settings."""
+        base = self.variant in {"tusb320", "tusb320i"}
+        has45 = self.variant != "tusb322i"
+        actual = self.core_profile
+        raw08 = {"default": 0, "1a5": 0x40, "3a0": 0x80}[actual["current"]]
+        raw09 = {"30": 0, "40": 2, "50": 4, "60": 6}[actual["duty"]]
+        debounce = ({"133": 0, "116": 0x40, "151": 0x80, "168": 0xC0} if base else
+                    {"168": 0, "118": 0x40, "134": 0x80, "152": 0xC0})
+        raw0a = debounce[actual["debounce"]]
+        raw0a |= {"port": 0, "ufp": 0x10, "dfp": 0x20, "drp": 0x30}[actual["mode"]]
+        if not base:
+            raw09 |= int(actual["ufpaccessory"] == "off")
+            raw0a |= {"normal": 0, "try-sink": 2, "try-source": 6}[actual["preference"]]
+            raw0a |= int(actual["termination"] == "off")
+        raw45 = 4 if actual["rd_rp"] == "off" else 0
+        disabled = (not base and actual["termination"] == "off") or (has45 and raw45 != 0)
+        rows = [record("CONFIG", request, self.nonce, raw_valid_mask=15 if has45 else 7,
                        observed_valid_fields=self.profile_fields,
                        has_desired=int(self.desired_profile is not None),
                        has_applied=int(self.applied_profile is not None),
                        desired_generation=self.desired_generation,
                        applied_generation=self.applied_generation,
-                       raw45=4 if self.core_profile["rd_rp"] == "off" else 0,
+                       raw08=raw08, raw0a=raw0a, raw45=raw45 if has45 else "unknown",
                        raw09=raw09 | (16 if self.irq_pending else 0)),
-                record("CONFIG_DETAIL", request, self.nonce)]
+                record("CONFIG_DETAIL", request, self.nonce,
+                       termination="DISABLED" if disabled else "ENABLED")]
         for source, values in (("staged", self.staged), ("desired", self.desired_profile),
                                ("observed", self.core_profile), ("applied", self.applied_profile)):
             available = values is not None
             values = values or self.core_profile
-            fields = dict(values, source=source, variant=self.variant,
-                          available=int(available), valid_fields=self.profile_fields,
+            fields = dict(values, source=source, variant=self.variant, available=int(available),
+                          valid_fields=self.profile_fields if available else 0,
                           generation=self.staged_generation if source == "staged" else
                           self.desired_generation if source == "desired" else
                           self.applied_generation if source == "applied" else 0,
                           disable_ufp_accessory=int(values["ufpaccessory"] == "off"),
                           disable_term=int(values["termination"] == "off"),
                           disable_rd_rp=int(values["rd_rp"] == "off"))
+            if not available:
+                fields.update(dict.fromkeys(values, "unknown"))
+            if base or not available:
+                fields.update(preference="unknown", ufpaccessory="unknown", termination="unknown",
+                              disable_ufp_accessory="unknown", disable_term="unknown")
+            if not has45 or not available:
+                fields.update(rd_rp="unknown", disable_rd_rp="unknown")
             fields.update(self.profile_fault.get(source, {}))
             rows.append(record("PROFILE", request, self.nonce, **fields))
         return rows
@@ -292,11 +318,7 @@ class FixtureExecutionTests(unittest.TestCase):
         clock = FakeClock()
         artifacts = Artifacts(Path(temporary.name), clock)
         self.addCleanup(artifacts.close)
-        peer = FixturePeer(clock)
-        peer.variant = variant
-        peer.address = 0x60 if variant in {"tusb320", "tusb320i"} else 0x47
-        peer.profile_fields = 155 if variant in {"tusb320", "tusb320i"} else (
-            127 if variant == "tusb322i" else 255)
+        peer = FixturePeer(clock, variant)
         nonces = iter(f"fixture_{index}" for index in range(10000))
         session = runner.Session(peer, artifacts, clock=clock,
                                  nonce_factory=lambda: next(nonces))
@@ -824,12 +846,20 @@ class FixtureExecutionTests(unittest.TestCase):
         """The first planned mode change inherits actual fields instead of stale staging."""
         fixture = self.make_session()
         peer = fixture[1]
-        peer.core_profile.update(current="1a5", duty="60", debounce="151")
+        peer.core_profile.update(current="1a5", duty="60", debounce="152", ufpaccessory="off")
+        peer.desired_profile = dict(peer.staged, mode="dfp")
         self.execute(fixture)
+        baseline = fixture[3].metadata["fixture_baseline"]
+        rows = baseline["profiles"]
+        self.assertEqual({row["request"] for row in rows}, {baseline["profile"]["request"]})
+        self.assertEqual(next(row["mode"] for row in rows if row.get("source") == "desired"),
+                         "dfp")
         first = peer.candidate_history[0]
         self.assertEqual(first["mode"], "ufp")
         self.assertEqual((first["current"], first["duty"], first["debounce"]),
-                         ("1a5", "60", "151"))
+                         ("1a5", "60", "152"))
+        self.assertEqual(first["ufpaccessory"], "off")
+        self.assertEqual(peer.staged["debounce"], "118")
         self.assertEqual(peer.staged["current"], "default")
         self.assertEqual(peer.staged["duty"], "30")
 
@@ -862,12 +892,15 @@ class FixtureExecutionTests(unittest.TestCase):
             """Change the first actual-profile report after the partial duty edit only."""
             if text == "profile show" and len(peer.candidate_history) == 2 and not changed:
                 changed.append(True)
-                return [dict(row, current="1a5") if row["type"] == "PROFILE" and
+                return [dict(row, raw08="64") if row["type"] == "CONFIG" else
+                        dict(row, current="1a5") if row["type"] == "PROFILE" and
                         row["source"] == "observed" else row for row in rows]
             return rows
 
         peer.response_hook = alter_unrequested
-        self.assert_nonpassing(fixture)
+        error = self.assert_nonpassing(fixture)
+        self.assertIsInstance(error, PlanFailure)
+        self.assertIn("verified actual profile differs", str(error))
         self.assertTrue(changed)
         self.assertEqual(peer.operation_history.count("apply"), 2)
         self.assertEqual(peer.operation_history.count("irq.ack"), 1)
@@ -881,6 +914,179 @@ class FixtureExecutionTests(unittest.TestCase):
         self.assert_nonpassing(fixture)
         self.assertEqual(fixture[1].adapter_writes, 0)
         self.assertNotIn("apply", fixture[1].operation_history)
+
+    def test_orientation_checks_raw45_before_the_first_apply(self):
+        """Only change CONFIG.raw45, keeping the observed profile and operator steps fixed."""
+        for value, verdict, code, writes in (("0", "PASS", 0, 2), ("unknown", "BLOCKED", 2, 0),
+                                              ("4", "FAIL", 1, 0)):
+            with self.subTest(raw45=value):
+                fixture = self.make_session()
+                peer = fixture[1]
+                def change_config(text, rows):
+                    """Inject only into the observed fixture response after initialization."""
+                    if text == "profile show" and peer.operation_history:
+                        return [dict(row, raw45=value) if row["type"] == "CONFIG" else row
+                                for row in rows]
+                    return rows
+                peer.response_hook = change_config
+                error = None
+                try:
+                    self.execute(fixture)
+                except (PlanFailure, PlanBlocked) as exc:
+                    error = exc
+                saved = json.loads((fixture[3].directory / "report.json").read_text())
+                metadata = saved["metadata"]
+                profile = metadata["fixture_profile"]
+                self.assertEqual(profile["config"]["raw45"], value)
+                self.assertEqual(profile["observed"]["rd_rp"], "on")
+                self.assertEqual(profile["observed"]["disable_rd_rp"], "0")
+                self.assertEqual(profile["observed"]["request"], profile["config"]["request"])
+                self.assertEqual((saved["primary"], saved["exit_code"],
+                                  metadata["fixture_progress"]["mutation_requests"],
+                                  peer.adapter_writes), (verdict, code, writes, writes))
+                if code:
+                    self.assertIsInstance(error, PlanFailure if code == 1 else PlanBlocked)
+                    reason = saved["checks"]["fixture_setup"]["detail"]
+                    self.assertEqual(reason, str(error))
+                    if code == 1:
+                        self.assertIn("raw45", reason)
+                        self.assertIn("rd_rp", reason)
+                    self.assertNotIn("apply", peer.operation_history)
+
+    def test_persistent_fields_match_the_selected_variant(self):
+        """Check each setting independently in memory, including reserved and ignored bits."""
+        from tusb32x_hil_fixtures import _check_observation
+
+        variants = (("tusb320", 155), ("tusb320i", 155), ("tusb320li", 255), ("tusb320hi", 255),
+                    ("tusb320lai", 255), ("tusb320hai", 255), ("tusb322i", 127))
+        for variant, fields in variants:
+            base, has45 = fields == 155, fields != 127
+            config = dict(configuration="KNOWN", has_observed="1", observed_valid_fields=str(fields),
+                          raw_valid_mask="15" if has45 else "7", raw08="127",
+                          raw09="253" if base else "252",
+                          raw0a="127" if base else "122", raw45="251" if has45 else "unknown")
+            observed = dict(variant=variant, available="1", valid_fields=str(fields),
+                            current="1a5", duty="50", mode="drp", debounce="116" if base else "118",
+                            preference="unknown" if base else "try-sink")
+            controls = []
+            if not base:
+                controls += [("raw09", 1, "ufpaccessory", "disable_ufp_accessory"),
+                             ("raw0a", 1, "termination", "disable_term")]
+            if has45:
+                controls.append(("raw45", 4, "rd_rp", "disable_rd_rp"))
+            for _, _, key, flag in controls:
+                observed.update({key: "on", flag: "0"})
+            with self.subTest(variant=variant):
+                # Set live, IRQ, fault, reset-command and TI-internal bits throughout.
+                _check_observation(variant, config, observed)
+                clean = dict(config, raw08="64", raw09="4", raw0a="112" if base else "114",
+                             raw45="0" if has45 else "unknown")
+                _check_observation(variant, clean, observed)
+                if not has45:
+                    _check_observation(variant, dict(config, raw0a="74"), observed)  # DRP code 0
+                    with self.assertRaisesRegex(PlanFailure, "raw_valid_mask"):
+                        _check_observation(variant, dict(config, raw_valid_mask="15"), observed)
+                if fields != 255:
+                    with self.assertRaisesRegex(PlanFailure, "valid_fields"):
+                        _check_observation(variant, dict(config, observed_valid_fields="255"),
+                                           observed, historical=True)
+                    with self.assertRaisesRegex(PlanFailure, "valid_fields"):
+                        _check_observation(variant, config, dict(observed, valid_fields="255"))
+                changes = [("raw08", 0x40, "current"), ("raw09", 2, "duty"),
+                           ("raw0a", 0x40, "debounce"), ("raw0a", 0x10, "mode"),
+                           ("raw08", 0x80, "current")]  # Reserved advertisement code 3.
+                if not base:
+                    changes += [("raw0a", 2, "preference"), ("raw0a", 6, "preference")]
+                for reg, mask, key in changes:
+                    changed = dict(config, **{reg: str(int(config[reg]) ^ mask)})
+                    with self.assertRaisesRegex(PlanFailure, reg + ".*" + key):
+                        _check_observation(variant, changed, observed)
+                for reg, mask, key, flag in controls:
+                    disabled = dict(config, **{reg: str(int(config[reg]) | mask)})
+                    off = dict(observed, **{key: "off", flag: "1"})
+                    _check_observation(variant, disabled, off)
+                    for image, wrong in ((config, off), (disabled, observed),
+                                         (disabled, dict(off, **{flag: "0"})),
+                                         (disabled, dict(off, **{key: "on"}))):
+                        with self.assertRaisesRegex(PlanFailure, reg + ".*" + key):
+                            _check_observation(variant, image, wrong)
+
+    def test_variant_and_capability_mask_cannot_hide_a_control(self):
+        """An internally consistent shortened mask cannot remove the selected part's bit 2."""
+        for fault in ("shortened", "other_variant"):
+            with self.subTest(fault=fault):
+                fixture = self.make_session()
+                peer = fixture[1]
+                if fault == "shortened":
+                    peer.profile_fields = 127
+                    peer.response_hook = lambda text, rows: [
+                        dict(row, raw45="4") if row["type"] == "CONFIG" else row for row in rows]
+                else:
+                    peer.profile_fault["observed"] = {"variant": "tusb320li"}
+                error = self.assert_nonpassing(fixture)
+                self.assertIsInstance(error, PlanFailure)
+                self.assertIn("profile_fields" if fault == "shortened" else "variant", str(error))
+                self.assertEqual(peer.adapter_writes, 0)
+                self.assertNotIn("apply", peer.operation_history)
+
+    def test_staging_rechecks_actual_settings_before_apply(self):
+        """Even a correct candidate cannot excuse contrary actual evidence in the same reply."""
+        for route in ("mode ufp", "profile validate"):
+            with self.subTest(route=route):
+                fixture = self.make_session()
+                peer = fixture[1]
+                peer.response_hook = lambda text, rows: [
+                    dict(row, raw45="4") if text == route and row["type"] == "CONFIG" else row
+                    for row in rows]
+                with self.assertRaisesRegex(PlanFailure, "raw45.*rd_rp"):
+                    self.execute(fixture)
+                self.assertIn(route, peer.writes)
+                self.assertNotIn("apply", peer.operation_history)
+                self.assertEqual(peer.adapter_writes, 0)
+
+    def test_profile_conflict_after_mutation_or_at_cleanup_stops_restoration(self):
+        """Both verified settings and cleanup prerequisites need fresh matching raw evidence."""
+        for boundary, value in (("orientation", "128"), ("fixture_cleanup", "128"),
+                                ("fixture_cleanup", "unknown")):
+            with self.subTest(boundary=boundary, raw08=value):
+                fixture = self.make_session()
+                _, peer, _, artifacts, _ = fixture
+                def corrupt_once(text, rows):
+                    """Change only the first matching profile response after the role change."""
+                    if (text == "profile show" and peer.adapter_writes == 1 and
+                            (boundary == "orientation" or
+                             artifacts.metadata["fixture_step"]["id"] == "cleanup-detached")):
+                        peer.response_hook = None
+                        return [dict(row, raw08=value) if row["type"] == "CONFIG" else row
+                                for row in rows]
+                    return rows
+                peer.response_hook = corrupt_once
+                error = self.assert_nonpassing(fixture)
+                if value == "unknown":
+                    self.assertIsInstance(error, PlanBlocked)
+                else:
+                    self.assertIsInstance(error, PlanFailure)
+                    self.assertRegex(str(error), "raw08.*current")
+                report = json.loads((artifacts.directory / "report.json").read_text())
+                data = report["metadata"]
+                self.assertEqual(report["checks"][boundary]["detail"], str(error))
+                self.assertEqual((report["primary"], report["exit_code"]),
+                                 ("BLOCKED", 2) if value == "unknown" else ("FAIL", 1))
+                self.assertEqual(data["fixture_profile"]["config"]["raw08"], value)
+                self.assertEqual(data["fixture_profile"]["observed"]["current"], "default")
+                self.assertEqual(data["fixture_progress"]["mutation_requests"], 1)
+                self.assertEqual(peer.adapter_writes, 1)
+                # The last operation can be read-only. Retain the actual earlier write effect.
+                transcript = (artifacts.directory / "transcript.log").read_text(encoding="ascii")
+                rx = "".join(line.split(" ", 3)[3] for line in transcript.splitlines()
+                             if " RX " in line)
+                self.assertIn("kind=APPLY_PROFILE state=SUCCEEDED code=OK detail=0 "
+                              "effect=CONFIRMED", rx)
+                self.assertEqual(peer.core_profile["mode"], "ufp")
+                self.assertTrue(data["device_cleanup_required"])
+                self.assertEqual(data["hardware_cleanup"], "BLOCKED")
+                self.assertEqual(report["cleanup"], "BLOCKED")
+                self.assertTrue(report["residual_uncertainty"])
 
     def test_actual_profile_requires_matching_config_validity_and_raw_evidence(self):
         """Readable PROFILE values cannot override missing CONFIG field/raw acquisition proof."""

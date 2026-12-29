@@ -581,6 +581,16 @@ host software checks, not serial hardware or physical Type-C qualification.
 
 Prompt30 extends those same registrations with strict fixture setup/operator
 input, all four complete production fixture plans and mutation/cleanup failures.
+The [orientation regression](../tools/test_cli_transcript.py) replaces only
+the first known CONFIG `raw45` value before session fragmentation. It compares
+the saved verdict, requests and independent write trace. The control completes
+two mutation requests and six simulated writes. Missing and contradictory
+bytes must stop with zero writes and distinct exits 2 and 1, respectively.
+The [fixture](../tools/test_tusb32x_fixtures.py) and
+[recovery](../tools/test_tusb32x_recovery.py) suites also cover per-variant
+field encodings, incomplete history and one-response faults during staging,
+verification, reset, reconnect and cleanup.
+
 The persistent C++ fixture has launch-only modeled physical observations and
 test identity; production CLI grammar is unchanged. It proves actual core ACK
 preservation and pending-latch effects, not physical INT/CC behavior. hil_runner

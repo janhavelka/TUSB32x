@@ -28,4 +28,5 @@ Completed implementation does not mean every board or silicon capability is qual
 [Fix the two 29 December 2026 audit findings](FIX_AUDIT_FINDINGS_2026-12-29.md)
 is a single implementation prompt. It covers termination evidence after base
 recovery and fixture validation of raw register bytes against observed settings.
-Run it only when requested. It includes regression cases and an independent review.
+See the [execution record](../implementation-progress.md#implement-the-two-audit-corrections-2026-12-29)
+for the completed work. The prompt is retained for its regression cases and review criteria.

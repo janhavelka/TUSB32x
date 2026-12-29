@@ -14,8 +14,6 @@ and [validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-im
 
 ### Added
 
-- Documented that the fixture runner can accept conflicting raw and decoded
-  termination data.
 - Added repeatable fuzz tests with transfer, output, serial-session and archive
   faults. Registered them in native/Python checks and the existing Linux sanitizer
   job. Tests use existing tools and require no hardware or SDK installation.
@@ -84,6 +82,9 @@ and [validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-im
 
 ### Fixed
 
+- Fixture plans now fail on conflicting raw and observed settings before
+  accepting a baseline, applying changes or confirming cleanup. Missing
+  required proof blocks the plan. Reports retain the evidence that stopped it.
 - TUSB320 and TUSB320I now check subsequent register 45 reads against the
   latest termination evidence after dead-battery recovery. A matching read
   preserves it and a conflicting read immediately invalidates it.

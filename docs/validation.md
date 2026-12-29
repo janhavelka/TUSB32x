@@ -4807,3 +4807,55 @@ TI-hosted Linux driver, regmap core and Betrusted driver. The kernel's masked
 update uses the shifted value. The community Try.SRC value 04 conflicts with
 the extended TI preference field and remains rejected. No write permission
 or physical behavior is inferred from those sources.
+
+### Fixture response checks
+
+Before the change both harnesses reported PASS on an injected 45 byte
+of 4 alongside `rd_rp=on disable_rd_rp=0`. That ran two mutation requests,
+two modeled Python writes and six C++ trace writes. Changing only that
+byte before fragmentation in the simulated CLI session now yields these
+results. The Python peer exercises the same evidence independently.
+
+| CONFIG.raw45 | Saved outcome | Mutation requests | Python writes | C++ trace W |
+| --- | --- | --- | --- | --- |
+| 0 | PASS, exit 0 | 2 | 2 | 6 |
+| unknown | BLOCKED, exit 2 | 0 | 0 | 0 |
+| 4 | FAIL, exit 1 | 0 | 0 | 0 |
+
+The failure names `raw45` and `rd_rp`. The unmodified CLI supplied the
+positive control. The negative inputs simulate inconsistent evidence.
+After a confirmed apply, injecting a conflict in verification or cleanup
+leaves one modeled write, the confirmed effect, a blocked hardware cleanup
+and residual uncertainty. The existing candidate-mismatch case changes both
+raw and decoded current and still reaches its second apply.
+
+Ran the following commands on a tracked-source copy under Ubuntu 24.04
+on WSL with Python 3.12.3. All code and tests matched the checkout.
+The direct suites passed 46/46, 78/78 and 321/321 respectively. The
+aggregate includes the two focused suites. Temporary test artifacts used
+`TMPDIR=/dev/shm` with normal checkpoint calls. This exercises the report
+logic without measuring persistent storage durability.
+
+```text
+python3 tools/test_tusb32x_fixtures.py -v
+python3 tools/test_tusb32x_recovery.py -v
+python3 tools/test_tusb32x_hil_runner.py -v
+cmake -S . -B build/native -G Ninja -DTUSB32X_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/native --config Debug --parallel 3
+ctest --test-dir build/native -C Debug -R "hil_runner|cli_transcript|cli_contract" --no-tests=error --output-on-failure
+ctest --test-dir build/native -C Debug -R "^(core_contracts_negative|tusb32x_(operations|protocol|diagnostics|port))$" --no-tests=error --output-on-failure
+```
+
+Both CTest selections passed, 4/4 and 5/5. The single registered
+`cli_transcript` ran with the built host in 28.94 s. The registered
+`hil_runner` passed in 141.01 s. The negative core contracts passed in
+11.21 s. Logs are local under `build/audit-linux/`.
+
+On Windows the full local validator started with the installed IDF 5.5.5
+SDK and its managed Python. Debug passed 73/76. In
+`build/validation/run-q84ab9_b/` the three exceptions are CTest timeouts
+for `core_contracts_negative` (60.04 s), `cli_transcript` (60.13 s) and
+`hil_runner` (180.04 s). The first passed separately in 46.71 s. Only
+the timing limits ended those tests. The Linux results do not replace
+the Windows record. No assertion, timeout or test registration changed
+to obtain a pass. Physical hardware was NOT RUN.

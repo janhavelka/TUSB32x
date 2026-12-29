@@ -1,6 +1,6 @@
 # TUSB32x audit review, 29 December 2026
 
-**Two software issues remain open at [`b407b51`](https://github.com/janhavelka/TUSB32x/tree/b407b5121524ff45b1e74867d7bda553846a3bcb).**
+**Two software issues were reproduced at [`b407b51`](https://github.com/janhavelka/TUSB32x/tree/b407b5121524ff45b1e74867d7bda553846a3bcb).**
 Both surfaced while checking the limits of earlier fixes. The first can give
 an application stale termination information. The second can give an operator
 a false PASS. Neither reproduction involved a physical device.
@@ -21,14 +21,20 @@ from the preparation reviews. These include repeated concerns, reviews with
 no defect and test improvements. Adding the counts would overstate the
 number of distinct problems.
 
-- [Open software issues and reproductions](#open-software-issues)
+- [Software issues, reproductions and corrections](#open-software-issues)
 - [The 27 published findings](#published-implementation-findings)
 - [Additional findings in the execution records](#additional-findings-in-the-execution-records)
 - [Preparation findings](#preparation-findings)
 - [Silicon claims and outside implementations](#silicon-claims-and-outside-implementations)
 - [Local verification](validation.md#review-of-audit-findings-2026-12-29)
 
-## Open software issues
+<a id="open-software-issues"></a>
+
+## Software issues and corrections
+
+Both corrections were implemented on 29 December 2026. See the
+[validation record](validation.md#audit-corrections-2026-12-29) for the later
+checks. The following reproductions describe the entry revision.
 
 ### 1. A diagnostic read can preserve the wrong termination state after recovery
 
@@ -94,6 +100,13 @@ profile, the existing two-control checks on later parts, and the unresolved
 recovery history after a mismatch. A scalar read cannot complete recovery.
 
 ### 2. The fixture runner accepts contradictory register and profile evidence
+
+**Fixed on 29 December 2026.** The [fixture tests](../tools/test_tusb32x_fixtures.py)
+and [compiled CLI replay](../tools/test_cli_transcript.py) require a conflicting
+45 byte to fail with exit 1, no mutation requests and zero data writes.
+Missing proof remains BLOCKED with exit 2. The unchanged orientation control
+still applies and restores the profile. Both evidence checks and cleanup
+now use correlated responses.
 
 **Confirmed false PASS on the simulated LAI orientation plan.**
 The [runner guide](hil-runner.md) requires known raw CONFIG bytes to agree
@@ -245,7 +258,7 @@ and [port](../test/test_port.cpp) cases.
 | 11 | Matching identity published before a fresh time sample | **Fixed.** `identityPublicationNeedsFreshTime` checks positive proof. Adverse evidence can revoke trust sooner. |
 | 11 | Rebind and clear init might erase a pending reset | **Coverage** in `9211324`. `resetEvidenceSurvivesReinitialization` preserves uncertainty even when identity succeeds. |
 | 11 | Wrong bind validation error in Doxygen | **Documentation.** Invalid binding configuration yields INVALID_CONFIG. |
-| 12 | Changed disable bit followed by interruption | **Partially covered.** The complete-profile case is fixed. The post-recovery case remains open as issue 1. |
+| 12 | Changed disable bit followed by interruption | The earlier fix covered the complete profile. Issue 1 adds the post-recovery case. |
 | 12 | Matching identity followed by failed revision read | **Fixed.** `failedInitializationAndIdentity` checks preservation of historical evidence. |
 | 12 | Reserved field could obscure reset settling | **Fixed.** `resetCompletionWithReservedProfile` keeps those decisions separate. |
 | 12 | Decoders tested without checking complete published settings | **Coverage** in `724b766`. `completeProfilePublication` verifies raw values, typed fields and generations. |
@@ -441,7 +454,7 @@ The two lists restart at 1.
 | Gap | Concern | Disposition |
 | --- | --- | --- |
 | 1 | Raw profile loss | `completeProfilePublication` and `reservedAndTerminationProof` exercise raw bytes and field validity. |
-| 2 | Contrary observations left old proof current | `immediateAdverseEvidence` checks profile contradictions. The separate post-recovery case remains open as issue 1. |
+| 2 | Contrary observations left old proof current | `immediateAdverseEvidence` checks profile contradictions. Issue 1 adds the separate post-recovery case. |
 | 3 | Changed callbacks with shared null context | `callbackAssociationAndNullContext` checks both callbacks in the target identity. |
 | 4 | Reinitialization retained stale readiness | `failedReinitializationAtEveryPhase` checks current identity usability. Historical observations remain available. |
 | 5 | Duplicate, backward and half-range owner time | `timeBoundaries` checks these cases. Equal ticks convey no elapsed time. |

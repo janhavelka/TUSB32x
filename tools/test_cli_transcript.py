@@ -842,11 +842,13 @@ class SessionFixtureIo:
     makes no serial backend timing or physical hardware claim.
     """
 
-    def __init__(self, host):
-        """Borrow the existing reader/process and retain at most one bounded line fragment."""
+    def __init__(self, host, *, baseline_raw45=None):
+        """Optionally corrupt only the first known CONFIG before session fragmentation."""
         self.host = host
         self.pending = b""
         self.writes = 0
+        self.baseline_raw45 = baseline_raw45
+        self.injected = False
 
     def read(self, size, timeout):
         """Return a fragment or finite timeout; EOF before framing is an error."""
@@ -859,6 +861,13 @@ class SessionFixtureIo:
                 raise OSError("C++ fixture ended before session closure")
             if len(self.pending) > 1024:
                 raise AssertionError("fixture line exceeds session bound")
+            if (self.baseline_raw45 is not None and not self.injected and
+                    self.pending.startswith(b"TUSB CONFIG ") and
+                    b"configuration=KNOWN" in self.pending.split()):
+                if b"raw45=0" not in self.pending.split():
+                    raise AssertionError("unexpected orientation baseline before injection")
+                self.pending = self.pending.replace(b" raw45=0", b" raw45=" + self.baseline_raw45, 1)
+                self.injected = True
         result, self.pending = self.pending[:size], self.pending[size:]
         return result
 
@@ -1164,21 +1173,52 @@ def fixture_no_sleep(_duration):
     """Advance through real owner turns; the C++ fixture owns its simulated millisecond clock."""
 
 
+def check_orientation_evidence(io, report, trace, steps, error):
+    """Check the exact baseline verdict, retained disagreement and independent data writes."""
+    raw45 = io.baseline_raw45
+    expected = {None: ("PASS", 0, 2, 6), b"unknown": ("BLOCKED", 2, 0, 0),
+                b"4": ("FAIL", 1, 0, 0)}[raw45]
+    writes = sum(row["direction"] == "W" for row in callback_trace(trace))
+    metadata = report["metadata"]
+    actual = (report["primary"], report["exit_code"],
+              metadata["fixture_progress"]["mutation_requests"], writes)
+    if actual != expected:
+        raise AssertionError(f"orientation raw45={raw45!r} injected={io.injected}: "
+                             f"expected {expected}, got {actual}") from error
+    profile = metadata["fixture_profile"]
+    observed = profile["observed"]
+    if (profile["config"]["raw45"] != (raw45 or b"0").decode("ascii") or
+            observed["rd_rp"] != "on" or observed["disable_rd_rp"] != "0"):
+        raise AssertionError("orientation report lost raw or observed termination evidence")
+    if raw45 is None:
+        return
+    if not io.injected or steps:
+        raise AssertionError("expected baseline rejection before any physical step")
+    if raw45 == b"unknown":
+        if not isinstance(error, PlanBlocked) or "complete known actual profile" not in str(error):
+            raise AssertionError("missing raw45 blocked for unrelated reason") from error
+    elif not isinstance(error, PlanFailure) or not all(
+            field in str(error) for field in ("raw45", "rd_rp")):
+        raise AssertionError("wrong raw45 conflict reason") from error
+
+
 def exercise_fixture_plans(executable):
-    """Run four production plans and reject two wrong expectations through the real CLI/core.
+    """Run four production plans and challenge expectations and baseline proof separately.
 
     Only physical status inputs are scripted. Actual staging/apply/verify, 50% ACK
     preservation, unrelated duty-write latch preservation and service/recheck use
     the production operation engine and typed records. Saved reports explicitly
     identify all connector/CC/INT observations as modeled, with hardware NOT RUN.
     """
-    scenarios = [(suite, None) for suite in (
+    scenarios = [(suite, None, None) for suite in (
         "orientation", "accessory", "role-current", "interrupt",
     )] + [
-        ("orientation", ("orientation-cc1", "orientation", "CC2", "CC1")),
-        ("role-current", ("sink-1a5", "detected_current", "MA_3000", "MA_1500")),
+        ("orientation", ("orientation-cc1", "orientation", "CC2", "CC1"), None),
+        ("role-current", ("sink-1a5", "detected_current", "MA_3000", "MA_1500"), None),
+        ("orientation", None, b"unknown"),
+        ("orientation", None, b"4"),
     ]
-    for suite, damaged_expectation in scenarios:
+    for suite, damaged_expectation, baseline_raw45 in scenarios:
         with tempfile.TemporaryDirectory(prefix="tusb32x-fixture-" + suite + "-") as temporary:
             root = Path(temporary)
             setup_path = root / "setup.json"
@@ -1197,9 +1237,10 @@ def exercise_fixture_plans(executable):
             }), encoding="utf-8")
             setup = load_setup(setup_path, "native-model", "tusb320lai", (suite,))
             physical = ScriptedPhysicalFixture(root / "state.txt")
+            trace = root / "callbacks.txt"
             host = PersistentHost(executable, "--fixture", "1", "--fixture-state",
-                                  str(physical.path))
-            io = SessionFixtureIo(host)
+                                  str(physical.path), "--trace", str(trace))
+            io = SessionFixtureIo(host, baseline_raw45=baseline_raw45)
             artifacts = Artifacts(root / "evidence", time.monotonic)
             artifacts.metadata["native_simulation"] = {
                 "physical_hardware": "NOT RUN",
@@ -1216,18 +1257,22 @@ def exercise_fixture_plans(executable):
                         step["expect"][damaged_expectation[1]] = damaged_expectation[2]
                     return physical(step, deadline)
 
+                rejection = None
                 try:
                     summary = run_fixture_plan(
                         session, ObservationPlan(suites=(suite,), run_timeout=20), setup, expected,
                         transition=transition, sleep=fixture_no_sleep,
                     )
-                except PlanFailure as error:
-                    if not damaged_expectation:
+                except (PlanFailure, PlanBlocked) as error:
+                    if baseline_raw45 is not None:
+                        rejection = error
+                    elif not damaged_expectation or not isinstance(error, PlanFailure):
                         raise
-                    _, field, wanted, observed = damaged_expectation
-                    message = f"fixture {field}: expected {wanted}, observed {observed}"
-                    if str(error) != message:
-                        raise AssertionError("native oracle failed for unrelated reason") from error
+                    else:
+                        _, field, wanted, observed = damaged_expectation
+                        message = f"fixture {field}: expected {wanted}, observed {observed}"
+                        if str(error) != message:
+                            raise AssertionError("native oracle failed for unrelated reason") from error
                 else:
                     if damaged_expectation:
                         raise AssertionError("native physical inputs followed damaged expectation")
@@ -1236,6 +1281,11 @@ def exercise_fixture_plans(executable):
                 if saved != report or saved["metadata"]["native_simulation"][
                         "physical_hardware"] != "NOT RUN":
                     raise AssertionError("native fixture report lost modeled/physical distinction")
+                io.close()
+                if suite == "orientation" and not damaged_expectation:
+                    check_orientation_evidence(io, saved, trace, physical.steps, rejection)
+                    if baseline_raw45 is not None:
+                        continue
                 if damaged_expectation:
                     port = report["metadata"]["fixture_port"]["port"]
                     raw08, raw09 = ScriptedPhysicalFixture.STATES[damaged_expectation[0]]
@@ -1251,7 +1301,6 @@ def exercise_fixture_plans(executable):
                             report["metadata"]["fixture_progress"]["mutation_requests"] != 1 or
                             report["checks"][suite]["status"] != "FAIL"):
                         raise AssertionError("native mismatch lost failed independent raw evidence")
-                    io.close()
                     continue
                 if (report["primary"] != "PASS" or report["cleanup"] != "PASS" or
                         artifacts.exit_code() != 0 or report["residual_uncertainty"] or
@@ -1266,7 +1315,6 @@ def exercise_fixture_plans(executable):
                     detail = report["metadata"]["irq_service"]["detail"]
                     if detail["irq_after"] != "0" or detail["ack_confirmed"] != "1":
                         raise AssertionError("real bounded IRQ service failed to clear modeled INT")
-                io.close()
             finally:
                 if host.process.poll() is None:
                     host.process.kill()
@@ -2008,6 +2056,7 @@ def main() -> int:
     print(f"CLI transcript: {requests} persistent requests and damaged-record checks passed; "
           "2 strict sessions, 3 native readonly plans, 2 owner-turn sessions and "
           "4 modeled physical-fixture plans, 2 independent mismatch rejections, "
+          "raw45 baseline control and 2 zero-write rejections, "
           "reset/recovery byte/timing/failure/effect checks, 3 reconnect cases and "
           "5 complete modeled reset/fault/console plans, actual output-loss rejection and "
           "2 original-part cross-session power-epoch guards passed; "

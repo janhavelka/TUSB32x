@@ -29,7 +29,8 @@ supply, VBUS_DET and VCONN limits.
 On the original TUSB320/I, a [recovery readback](docs/device-behavior.md)
 can establish termination independently of the last complete profile.
 A later conflicting read revokes that evidence immediately.
-See the [fixture runner warning](docs/hil-runner.md) about contradictory reports.
+The [fixture runner](docs/hil-runner.md) checks raw register settings against
+the observed profile before accepting a baseline or confirming cleanup.
 
 ## Build and use
 

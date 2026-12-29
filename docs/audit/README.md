@@ -1,7 +1,7 @@
 # TUSB32x preparation audit
 
 For the implemented library, see the [29 December finding review](../audit-review-2026-12-29.md).
-It separates the open software issues from the earlier corrections, test gaps,
+It separates the two software corrections from the earlier findings, test gaps,
 peer comparisons and unresolved hardware questions.
 
 Audit date: **2026-10-23**. The result is an implementation specification and

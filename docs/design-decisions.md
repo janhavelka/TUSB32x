@@ -907,3 +907,13 @@ identifies the expected 45 bit 2. Compare against that state after recovery.
 Keep the last complete profile intact for history and the protected-bit
 write permission separate. Extended 320 parts still need both profile bits
 because either control can produce DISABLED. No extra cached image is needed.
+
+## Fixture evidence from one response, 2026-12-29
+
+Each fixture decision uses the CONFIG and observed PROFILE in one correlated
+reply. Compare applicable settings with the selected part's encodings.
+Preserve legitimate differences from staging, desired and applied settings.
+A complete historical image must be internally consistent, but recovery may
+have established a newer termination state. Require the aggregate to agree
+with the controls when evaluating a current profile. Keep the failing reply
+and stop on a known contradiction. A second query could hide it.

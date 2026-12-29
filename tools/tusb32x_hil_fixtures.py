@@ -27,6 +27,79 @@ ACCESSORIES = {
 CURRENT = {"default": "DEFAULT", "1a5": "MA_1500", "3a0": "MA_3000"}
 
 
+def _profile_fields(variant):
+    """Return the CLI's applicable fields for an exact, plan-validated variant."""
+    if variant in BASE_VARIANTS:
+        return 0x9B
+    return 0x7F if variant == "tusb322i" else 0xFF
+
+
+def _check_observation(variant, config, actual, *, historical=False):
+    """Compare persistent settings in one CONFIG and observed PROFILE without I/O.
+
+    Missing proof blocks a normal candidate. Recovery and read-only reconciliation
+    may retain incomplete history, but even an untrusted complete image must agree
+    internally. Its bytes need not describe the current hardware.
+    """
+    fields = _profile_fields(variant)
+    if actual["variant"] not in (variant, "unknown", "unspecified"):
+        raise PlanFailure("observed PROFILE variant contradicts selected " + variant)
+    raw_mask = 0x07 if variant == "tusb322i" else 0x0F
+    raw_valid = int(config["raw_valid_mask"])
+    observed_fields = int(config["observed_valid_fields"])
+    valid_fields = int(actual["valid_fields"])
+    if (config["has_observed"] != "1" or actual["available"] != "1" or
+            actual["variant"] != variant or (observed_fields & valid_fields & fields) != fields or
+            raw_valid & raw_mask != raw_mask or
+            any(config[key] == "unknown" for key, bit in (
+                ("raw08", 1), ("raw09", 2), ("raw0a", 4), ("raw45", 8)) if raw_mask & bit) or
+            any(actual[key] == "unknown" for key, (_, bit) in PROFILE_COMMANDS.items()
+                if fields & bit)):
+        if historical:
+            return
+        raise PlanBlocked("complete known actual profile required; no defaults substituted")
+
+    def compare(reg, key, value):
+        """A reserved code (None) cannot match a known setting."""
+        if actual[key] != value:
+            raise PlanFailure(f"{reg}={config[reg]} contradicts observed {key}={actual[key]}")
+
+    def control(reg, mask, key, flag):
+        """Check both representations of each active-low enable against its own bit."""
+        disabled = int(config[reg]) & mask
+        compare(reg, key, "off" if disabled else "on")
+        if actual[flag] == "unknown":
+            if historical:
+                return
+            raise PlanBlocked(f"{reg} lacks observed {flag} proof")
+        if actual[flag] != ("1" if disabled else "0"):
+            raise PlanFailure(f"{reg}={config[reg]} contradicts observed {key} flag {flag}")
+
+    # SLLSEN9F Table 7-7, SLLSEP2D/SLLSEQ8D Tables 8-11, SLLSEO5D Tables 6-8..10.
+    # Ignore live status, IRQ, fault, reset-command and TI-internal bits.
+    raw0a = int(config["raw0a"])
+    debounce = (("133", "116", "151", "168") if variant in BASE_VARIANTS else
+                ("168", "118", "134", "152"))
+    modes = ("drp" if variant == "tusb322i" else "port", "ufp", "dfp", "drp")
+    compare("raw08", "current", ("default", "1a5", "3a0", None)[int(config["raw08"]) >> 6])
+    compare("raw09", "duty", ("30", "40", "50", "60")[(int(config["raw09"]) >> 1) & 3])
+    compare("raw0a", "debounce", debounce[raw0a >> 6])
+    compare("raw0a", "mode", modes[(raw0a >> 4) & 3])
+    if variant not in BASE_VARIANTS:
+        compare("raw0a", "preference", ("normal", "try-sink", None, "try-source")[(raw0a >> 1) & 3])
+        control("raw09", 1, "ufpaccessory", "disable_ufp_accessory")
+        control("raw0a", 1, "termination", "disable_term")
+    if variant != "tusb322i":
+        control("raw45", 4, "rd_rp", "disable_rd_rp")
+    # Extra bits cannot turn a complete contradictory image into incomplete history.
+    if observed_fields != fields or valid_fields != fields:
+        raise PlanFailure("observed valid_fields claim settings absent on " + variant)
+    if raw_valid != raw_mask:
+        raise PlanFailure("CONFIG raw_valid_mask claims registers absent on " + variant)
+    if not historical and config["configuration"] != "KNOWN":
+        raise PlanBlocked("complete known actual profile required; no defaults substituted")
+
+
 def _controls_consistent(profile, fields):
     """Require each applicable on/off control to agree with its raw disable flag."""
     return all(not fields & PROFILE_COMMANDS[key][1] or (
@@ -104,6 +177,9 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
     a fresh detached fixture attestation, unchanged identity/target/supply, coherent
     port data and known actual settings. A failed/uncertain plan performs no device
     restoration; explicit later owner work must resolve its residual effects.
+    The latest fixture_profile retains correlated CONFIG, CONFIG_DETAIL and observed
+    PROFILE records. Missing required proof raises PlanBlocked. Contradictions raise
+    PlanFailure before the next device mutation.
     Optional run_deadline is an absolute monotonic host bound in seconds; session
     construction and earlier suites cannot renew it.
     For console, reconnect(old_session, absolute_deadline) must return a fresh,
@@ -119,7 +195,8 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
     dirty = False
     hardware_cleanup = "NOT RUN"
     baseline = None
-    fields = 0
+    fields = _profile_fields(plan.variant)
+    controls = [key for key in ("termination", "rd_rp") if fields & PROFILE_COMMANDS[key][1]]
     sequence = -1
     observation_time = None
     current_suite = "fixture_setup"
@@ -228,30 +305,39 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
             raise PlanFailure("successful reset lacks proved completion")
         return result, detail
 
-    def profiles():
-        """Require complete known actual fields; raw/reserved evidence is retained on failure."""
-        response = command("profile show")
+    def check_capabilities(capabilities):
+        """A reduced mask cannot suppress a field on the selected device, even on reconnect."""
+        if not int(capabilities["profile_fields"]):
+            raise PlanBlocked("applicable profile fields unavailable")
+        if (capabilities["configured_variant"] != plan.variant or
+                int(capabilities["profile_fields"]) != fields):
+            raise PlanFailure("CAPABILITIES variant or profile_fields contradict selected " +
+                              plan.variant)
+
+    def profiles(response=None, *, historical=False):
+        """Retain one correlated response before checking its observed settings and controls."""
+        if response is None:
+            response = command("profile show")
         config = _payload(response, "CONFIG")
         actual = _payload(response, "PROFILE", "observed")
-        artifacts.metadata["fixture_profile"] = {"config": config, "observed": actual}
-        # Public CONFIG validity bits back the same observed profile: 08/09/0A,
-        # and 45 when DISABLE_RD_RP is applicable. Unknown raw bytes cannot
-        # support a supposedly complete actual image without those observations.
-        required_raw = 0x07 | (0x08 if fields & 128 else 0)
-        if (config["configuration"] != "KNOWN" or config["has_observed"] != "1" or
-                int(config["observed_valid_fields"]) != int(actual["valid_fields"]) or
-                int(config["raw_valid_mask"]) & required_raw != required_raw or
-                any(config[key] == "unknown" for key, bit in (
-                    ("raw08", 1), ("raw09", 2), ("raw0a", 4), ("raw45", 8))
-                    if required_raw & bit) or
-                actual["available"] != "1" or actual["variant"] != plan.variant or
-                int(actual["valid_fields"]) & fields != fields or
-                any(actual[key] == "unknown" for key, (_, bit) in PROFILE_COMMANDS.items()
-                    if fields & bit)):
-            raise PlanBlocked("complete known actual profile required; no defaults substituted")
-        if not _controls_consistent(actual, fields):
-            raise PlanBlocked("contradictory observed termination/accessory controls")
+        detail = _payload(response, "CONFIG_DETAIL")
+        artifacts.metadata["fixture_profile"] = {
+            "config": config, "observed": actual, "detail": detail}
+        _check_observation(plan.variant, config, actual, historical=historical)
+        if not historical:
+            # A recovery read can supersede the historical profile's termination proof.
+            disabled = any(actual[key] == "off" for key in controls)
+            if detail["termination"] == "UNKNOWN":
+                raise PlanBlocked("aggregate termination proof unavailable")
+            if detail["termination"] != ("DISABLED" if disabled else "ENABLED"):
+                raise PlanFailure("CONFIG_DETAIL termination contradicts observed controls")
         return actual
+
+    def historical_profile():
+        """Check a cached response around reset or a fault without requiring current trust."""
+        response = command("profile show")
+        profiles(response, historical=True)
+        return response
 
     def sample(expect=None, extra_mask=0):
         """Refresh once; require coherent advancing fields before interpreting attachment."""
@@ -347,8 +433,10 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         """Stage a complete proved candidate and check the reported values before applying it."""
         for key, (route, bit) in PROFILE_COMMANDS.items():
             if fields & bit and key in values:
-                command(route + " " + values[key])
-        staged = _payload(command("profile validate"), "PROFILE", "staged")
+                profiles(command(route + " " + values[key]))
+        response = command("profile validate")
+        profiles(response)
+        staged = _payload(response, "PROFILE", "staged")
         if (staged["available"] != "1" or staged["variant"] != plan.variant or
                 int(staged["valid_fields"]) & fields != fields or
                 not _controls_consistent(staged, fields) or
@@ -357,7 +445,7 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
             raise PlanFailure("validated CLI staging differs from the intended candidate")
 
     def apply(values, attachment="DETACHED"):
-        """Refresh prerequisites immediately before one explicit apply and verify operation."""
+        """Refresh prerequisites, apply once and return the verified observed settings."""
         target()
         sample({"attachment": attachment})
         candidate = dict(profiles(), **values)
@@ -378,6 +466,7 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         if any(actual[key] != candidate[key] for key, (_, bit) in PROFILE_COMMANDS.items()
                if fields & bit):
             raise PlanFailure("verified actual profile differs from requested settings")
+        return actual
 
     def detached(name):
         """Require an explicitly disconnected connector before sequenced role work."""
@@ -501,7 +590,7 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         """Choose an exact read-only comparison outcome from complete observed evidence."""
         response = command("profile show")
         config = _payload(response, "CONFIG")
-        actual = _payload(response, "PROFILE", "observed")
+        actual = profiles(response, historical=True)
         desired = _payload(response, "PROFILE", "desired")
         diag = _payload(command("diag"), "DIAG")
         # Acceptance history is retained independently: a complete reconcile can
@@ -516,10 +605,10 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
 
     def unchanged_after_raw(require_unknown=False):
         """A successful unrelated identity-byte read cannot repair trust or cached freshness."""
-        before = _payload(command("profile show"), "CONFIG")
+        before = _payload(historical_profile(), "CONFIG")
         port = _payload(command("sample"), "PORT")
         command("reg 0")
-        after = _payload(command("profile show"), "CONFIG")
+        after = _payload(historical_profile(), "CONFIG")
         copied = _payload(command("sample"), "PORT")
         if (before["configuration"] != after["configuration"] or
                 require_unknown and after["configuration"] != "UNKNOWN" or
@@ -530,6 +619,7 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
     def reset_termination():
         """Use explicit reset and independent controls; adverse writes stop without replay."""
         saved = command("profile show")
+        profiles(saved)
         desired = _payload(saved, "PROFILE", "desired")
         config = _payload(saved, "CONFIG")
         before = _payload(command("bus"), "BUS")
@@ -544,7 +634,7 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         elapsed = (int(detail["completed_ms"]) - int(detail["started_ms"])) % (1 << 64)
         if detail["completed_time_valid"] != "1" or not 96 <= elapsed < 1 << 63:
             raise PlanFailure("reset lacks fresh completion and 95ms plus clock-margin evidence")
-        after = command("profile show")
+        after = historical_profile()
         if (_payload(after, "CONFIG")["desired_generation"] != config["desired_generation"] or
                 any(_payload(after, "PROFILE", "desired")[key] != desired[key]
                     for key in SCHEMAS["PROFILE"] if key not in {"nonce", "request"})):
@@ -555,18 +645,9 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
             operation("reset", True, expected_code=code, control=control,
                       label="reset-" + control)
         # 0A DISABLE_TERM and 45 DISABLE_RD_RP are independent (SLLSEQ8D Tables10/11).
-        controls = [key for key in ("termination", "rd_rp")
-                    if fields & PROFILE_COMMANDS[key][1]]
         for selected in controls:
-            candidate = dict(profiles(), **{key: "off" if key == selected else "on"
-                                           for key in controls})
-            apply(candidate)
-            detail = _payload(command("profile show"), "CONFIG_DETAIL")
-            if detail["termination"] != "DISABLED":
-                raise PlanFailure("one enabled control concealed a separate disabled termination")
-        apply(dict(profiles(), **{key: "on" for key in controls}))
-        if _payload(command("profile show"), "CONFIG_DETAIL")["termination"] != "ENABLED":
-            raise PlanFailure("enabled controls do not prove overall termination")
+            apply({key: "off" if key == selected else "on" for key in controls})
+        apply({key: "on" for key in controls})
         if plan.variant not in BASE_VARIANTS:
             before = _payload(command("xfer_stats"), "XFER")
             denied = session.command("recover-dead-battery", end_by())
@@ -653,6 +734,7 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
             if session.nonce in old_nonces or session.identity != identity:
                 raise PlanBlocked("reconnect did not establish fresh framing and same identity")
             target()
+            check_capabilities(session._local["capabilities"])
             artifacts.metadata.setdefault("console_sessions", {})[action] = {
                 "old_request": old.last_request, "new_request": session.last_request,
                 "old_nonce": nonce, "new_nonce": session.nonce, "identity_verified": True,
@@ -675,9 +757,8 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
             raise PlanBlocked("known firmware identity required for fixture actions")
         bus = target()
         capabilities = _payload(command("capabilities"), "CAPABILITIES")
-        fields = int(capabilities["profile_fields"])
-        if not fields or fields & ~255:
-            raise PlanBlocked("applicable profile fields unavailable")
+        check_capabilities(session._local["capabilities"])
+        check_capabilities(capabilities)
         if "interrupt" in plan.suites and capabilities["duty_write"] != "1":
             raise PlanBlocked("duty write capability required for IRQ preservation plan")
         if "role-current" in plan.suites and capabilities["advertisement_write"] != "1":
@@ -699,11 +780,13 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         if plan.variant in BASE_VARIANTS and "reset-termination" in plan.suites:
             # Save actual evidence even if it is incomplete. A later known cleanup
             # baseline must not replace the facts that preceded the recovery writes.
+            history = command("profile show")
             artifacts.metadata["fixture_baseline"] = {
                 "target": bus, "supply_mv": setup["supply_mv"], "partner": setup["partner"],
-                "profiles": [dict(row) for row in command("profile show").records
+                "profiles": [dict(row) for row in history.records
                              if row["type"] in {"CONFIG", "CONFIG_DETAIL", "PROFILE"}]}
             artifacts.metadata["pre_recovery_baseline"] = artifacts.metadata["fixture_baseline"]
+            profiles(history, historical=True)
             artifacts.checkpoint()
             physical("recovery-ready", "Confirm stable VDD after return and the separately "
                      "selected source-capable startup need for original-part recovery. "
@@ -718,16 +801,16 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
             artifacts.metadata["base_recovery_required"] = False
             artifacts.checkpoint()
             reconcile()
-        baseline = dict(profiles())
+        response = command("profile show")
+        baseline = dict(profiles(response))
         artifacts.metadata["fixture_baseline"] = {
             "profile": baseline, "target": bus, "supply_mv": setup["supply_mv"],
             "partner": setup["partner"],
-            "profiles": [dict(row) for row in command("profile show").records
+            "profiles": [dict(row) for row in response.records
                          if row["type"] in {"CONFIG", "CONFIG_DETAIL", "PROFILE"}]}
         artifacts.metadata.setdefault("fixture_baselines", {})[group_name] = (
             artifacts.metadata["fixture_baseline"])
-        if any(baseline[key] != "on" for key in ("termination", "rd_rp")
-               if fields & PROFILE_COMMANDS[key][1]):
+        if any(baseline[key] != "on" for key in controls):
             raise PlanBlocked("fixture plans require proved enabled terminations")
         detached("initial-detached")
         for suite in plan.suites:
@@ -742,13 +825,13 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         current_suite = "fixture_cleanup"
         detached("cleanup-detached")
         target()
-        profiles()
+        actual = profiles()
         # No restoration follows a failed/uncertain mutation. Even on success,
         # source-capable settings are restored only at proved detached attachment,
         # with the original target/partner/supply explicitly attested again.
         if dirty and not set(plan.suites) & {"fault", "console"}:
-            apply(baseline)
-        if _payload(command("profile show"), "CONFIG_DETAIL")["termination"] != "ENABLED":
+            actual = apply(baseline)
+        if any(actual[key] != "on" for key in controls):
             raise PlanBlocked("cleanup cannot establish overall enabled terminations")
         hardware_cleanup = "PASS"
         cleanups[group_name] = hardware_cleanup
@@ -772,7 +855,7 @@ def run_fixture_plan(session, plan, setup, expected=None, *, transition=console_
         if dirty and hardware_cleanup != "PASS":
             artifacts.metadata["hardware_cleanup"] = "BLOCKED"
             cleanups[group_name] = "BLOCKED"
-            if current_suite != "fixture_cleanup" or status != "FAIL":
+            if current_suite != "fixture_cleanup" or status == "NOT RUN":
                 artifacts.check("fixture_cleanup", "BLOCKED", "no device restore after failure")
             artifacts.residual_uncertainty.append(
                 "Fixture effects remain; no role/apply/reset/ACK retry or blind restoration.")

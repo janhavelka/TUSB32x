@@ -479,14 +479,21 @@ raw/typed/validity/sequence/time evidence; no growing transcript journal is adde
 Before writes, capture firmware, configured target, observed profile/trust and
 generations, current coherent attachment and supply assumptions. Stage from the
 proved actual profile, not CLI defaults. Generations remain history.
-CONFIG acquisition/field masks and known raw bytes must agree with the
-observed profile.
+Use CONFIG, CONFIG_DETAIL and PROFILE `source=observed` from the same
+response. The runner checks capability and validity masks for the selected
+part, including after reconnect. The [register map](register-map.md) gives
+the comparison masks. Only persistent settings count. IRQ, live status,
+fault, reset-command and protected internal bits have separate meanings.
+The two TUSB322I DRP encodings are equivalent. TUSB322I has no 45.
 
-**Known issue, 29 December 2026.** The fixture runner checks masks, byte
-availability and consistency within PROFILE. It can accept `CONFIG.raw45=4`
-alongside `PROFILE.rd_rp=on` and `disable_rd_rp=0`. The modeled orientation
-plan proceeded to apply and reported PASS with this contradiction. Such a
-report cannot establish that the termination controls agreed.
+For example, `CONFIG.raw45=4` disagrees with `rd_rp=on disable_rd_rp=0`.
+That contradiction fails the fixture (exit 1). An unknown required byte
+blocks it (exit 2). Neither case authorizes an apply. Inspect
+`metadata.fixture_profile` for the raw, observed and detail records and
+the failed check for the reason. A later clean query cannot replace this
+evidence. The pre-recovery snapshot may be incomplete. It records history
+and cannot serve as the verified baseline for a new apply. A complete
+historical profile must still agree with its own register bytes.
 
 Successful local validation must report the complete intended
 staging, including consistent raw disable flags, before apply or the staged 30/
@@ -503,6 +510,11 @@ partner. Device failure/uncertainty stops without automatic hardware restoration
 Fault and console never restore an old device profile, including after successful
 power/reboot transitions. Their cleanup proves current identity/known enabled
 controls and attested detach. It cannot undo an earlier USB event.
+For every fixture, the final proof requires all applicable termination
+controls on and overall ENABLED in the same checked response. A disabled
+control paired with ENABLED is a contradiction even when the profile
+agrees with the register. A conflict after a mutation stops further device
+writes and leaves cleanup blocked. The transcript retains the earlier effect.
 
 `metadata.hardware_cleanup`, primary outcome and local restoration are separate.
 `fixture_progress` counts confirmed transitions, consumed operations and

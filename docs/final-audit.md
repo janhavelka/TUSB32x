@@ -1,7 +1,7 @@
 # Final audit
 
 The [29 December review](audit-review-2026-12-29.md) checks each finding below
-and records two open software issues discovered during that check. The dates,
+and records two software issues discovered and fixed during follow-up. The dates,
 test counts and CI results here refer to the October builds.
 
 ## Current software evidence — 2026-10-29

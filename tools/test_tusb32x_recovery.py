@@ -45,29 +45,20 @@ def recovery_setup(variant="tusb320lai"):
 class RecoveryPeer(FixturePeer):
     """Extend the shared wire peer with deadline controls, recovery and reconnect diagnostics."""
 
-    def __init__(self, clock):
+    def __init__(self, clock, variant="tusb320lai"):
         """Keep physical fault state and configuration trust independent of local staging."""
-        super().__init__(clock)
+        super().__init__(clock, variant)
         self.config_unknown = False
         self.recovery_unresolved = False
         self.bad_elapsed = False
         self.console_drops = 0
-        self.absent_desired_mode = self.core_profile["mode"]
 
     def _profile(self, request):
-        """Publish independent aggregate termination evidence from both actual controls."""
+        """Report configuration trust separately from modeled bytes retained across faults."""
         rows = super()._profile(request)
         for row in rows:
             if row["type"] == "CONFIG":
                 row["configuration"] = "UNKNOWN" if self.config_unknown else "KNOWN"
-            elif row["type"] == "CONFIG_DETAIL":
-                row["termination"] = ("DISABLED" if any(self.core_profile[key] == "off"
-                                                       for key in ("termination", "rd_rp"))
-                                      else "ENABLED")
-            elif (row["type"] == "PROFILE" and row["source"] == "desired" and
-                  row["available"] == "0"):
-                # Reset changes actual mode; absent desired storage stays untouched.
-                row["mode"] = self.absent_desired_mode
         return rows
 
     def _console(self, request):
@@ -745,18 +736,18 @@ class RecoveryReconnectTests(unittest.TestCase):
 class RecoveryExecutionBoundaryTests(unittest.TestCase):
     """Stop real recovery plans at failed identity, capture and external-action boundaries."""
 
-    def fixture(self, suite, *, limits=None, peer_type=FixturePeer):
+    def fixture(self, suite, *, limits=None, peer_type=FixturePeer, variant="tusb320lai"):
         """Construct an unstarted Session and a selected finite plan with durable evidence."""
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         clock = FakeClock()
         artifacts = Artifacts(Path(temporary.name), clock, limits=limits)
         self.addCleanup(artifacts.close)
-        peer = peer_type(clock)
+        peer = peer_type(clock, variant)
         nonces = iter(f"boundary_{index}" for index in range(1000))
         session = runner.Session(peer, artifacts, clock=clock,
                                  nonce_factory=lambda: next(nonces))
-        plan = ObservationPlan(suites=(suite,))
+        plan = ObservationPlan(variant=variant, address=peer.address, suites=(suite,))
         return session, peer, clock, artifacts, plan
 
     def execute(self, fixture, transition):
@@ -865,14 +856,8 @@ class RecoveryPlanExecutionTests(unittest.TestCase):
 
     def fixture(self, suite, variant="tusb320lai"):
         """Reuse artifact/session construction and vary only the missing recovery wire routes."""
-        fixture = list(RecoveryExecutionBoundaryTests.fixture(self, suite, peer_type=RecoveryPeer))
-        peer = fixture[1]
-        peer.variant = variant
-        peer.address = 0x60 if variant in {"tusb320", "tusb320i"} else 0x47
-        peer.profile_fields = 155 if variant in {"tusb320", "tusb320i"} else (
-            127 if variant == "tusb322i" else 255)
-        fixture[4] = ObservationPlan(variant=variant, address=peer.address, suites=(suite,))
-        return fixture
+        return list(RecoveryExecutionBoundaryTests.fixture(
+            self, suite, peer_type=RecoveryPeer, variant=variant))
 
     def execute(self, fixture, *, stop=None, transition_fault=None, reconnect_fault=None):
         """Drive frozen physical steps and fresh sessions without replacing production helpers."""
@@ -915,9 +900,7 @@ class RecoveryPlanExecutionTests(unittest.TestCase):
                 answer = reconnect_fault(old, deadline)
                 if answer is not None:
                     return answer
-            target = RecoveryPeer(clock)
-            target.variant, target.address = peer.variant, peer.address
-            target.profile_fields = peer.profile_fields
+            target = RecoveryPeer(clock, peer.variant)
             current["peer"] = target
             self.peers.append(target)
             serial_epoch = len(self.peers)
@@ -1198,14 +1181,42 @@ class RecoveryPlanExecutionTests(unittest.TestCase):
                 self.assertFalse(any(text.startswith(("apply", "recover-dead-battery"))
                                      for text in peer.writes))
 
+    def test_reset_and_raw_read_history_cannot_hide_complete_conflicts(self):
+        """Check each response after reset, around reg 0 and before reconciliation."""
+        for selected in (1, 2, 3, 4):
+            with self.subTest(profile_show=selected):
+                fixture = self.fixture("reset-termination")
+                peer = fixture[1]
+                requests = []
+                def corrupt_once(text, rows):
+                    """Leave any later reply intact to detect masking by a second request."""
+                    if text == "profile show" and peer.reset_count == 1:
+                        requests.append(peer.request)
+                        if len(requests) == selected:
+                            peer.response_hook = None
+                            return [dict(row, raw45="4") if row["type"] == "CONFIG" else row
+                                    for row in rows]
+                    return rows
+                peer.response_hook = corrupt_once
+                with self.assertRaisesRegex(PlanFailure, "raw45.*rd_rp"):
+                    self.execute(fixture)
+                report = json.loads((fixture[3].directory / "report.json").read_text())
+                data = report["metadata"]
+                self.assertEqual(data["fixture_profile"]["config"]["request"], str(requests[-1]))
+                self.assertEqual(data["hardware_cleanup"], "BLOCKED")
+                self.assertEqual(data["fixture_progress"]["mutation_requests"], 1)
+                self.assertEqual(peer.adapter_writes, 1)
+                self.assertNotIn("reconcile", peer.operation_history)
+
     def test_one_disabled_control_cannot_be_reported_as_overall_termination_enabled(self):
         """Contradictory aggregate evidence fails while preserving the distinct control bits."""
         fixture = self.fixture("reset-termination")
         peer = fixture[1]
         def contradictory_termination(text, rows):
-            """Corrupt only aggregate termination once an independent control is disabled."""
+            """Corrupt only the verified response, leaving a second query able to mask the fault."""
             if text == "profile show" and any(peer.core_profile[key] == "off"
                                               for key in ("termination", "rd_rp")):
+                peer.response_hook = None
                 return [dict(row, termination="ENABLED") if row["type"] == "CONFIG_DETAIL"
                         else row for row in rows]
             return rows
@@ -1215,6 +1226,56 @@ class RecoveryPlanExecutionTests(unittest.TestCase):
         self.assertEqual(fixture[3].snapshot()["primary"], "FAIL")
         self.assertTrue(any(peer.core_profile[key] == "off" for key in ("termination", "rd_rp")))
         self.assertEqual(fixture[3].metadata["hardware_cleanup"], "BLOCKED")
+        self.assertEqual(len(peer.candidate_history), 1)
+
+    def test_cleanup_rejects_enabled_aggregate_with_matching_disabled_control(self):
+        """Without a restoring apply, both fault and console need actual enabled controls."""
+        for suite, variant, key, reg in (("fault", "tusb320lai", "rd_rp", "raw45"),
+                                         ("console", "tusb322i", "termination", "raw0a")):
+            with self.subTest(suite=suite):
+                fixture = self.fixture(suite, variant)
+                def disable_at_cleanup(step, deadline, peer):
+                    """Disable one modeled control and falsify the aggregate for cleanup."""
+                    if step["id"] == "cleanup-detached":
+                        peer.core_profile[key] = "off"
+                        peer.response_hook = lambda text, rows: [
+                            dict(row, termination="ENABLED") if row["type"] == "CONFIG_DETAIL"
+                            else row for row in rows]
+                with self.assertRaisesRegex(PlanFailure, "termination"):
+                    self.execute(fixture, transition_fault=disable_at_cleanup)
+                report = json.loads((fixture[3].directory / "report.json").read_text())
+                data = report["metadata"]
+                profile = data["fixture_profile"]
+                self.assertEqual(profile["observed"][key], "off")
+                self.assertTrue(int(profile["config"][reg]) & (4 if reg == "raw45" else 1))
+                self.assertEqual(profile["detail"]["termination"], "ENABLED")
+                self.assertEqual(profile["detail"]["request"], profile["config"]["request"])
+                self.assertEqual(report["checks"]["fixture_cleanup"]["status"], "FAIL")
+                self.assertEqual((report["primary"], report["exit_code"]), ("FAIL", 1))
+                self.assertEqual(data["hardware_cleanup"], "BLOCKED")
+                self.assertTrue(data["device_cleanup_required"])
+                self.assertTrue(report["residual_uncertainty"])
+                self.assertTrue(all(peer.adapter_writes == 0 for peer in self.peers))
+
+    def test_console_reconnect_rechecks_the_new_observed_profile(self):
+        """A previous session's complete evidence cannot certify a fresh framing domain."""
+        fixture = self.fixture("console")
+        _, _, clock, artifacts, _ = fixture
+        fresh = RecoveryPeer(clock)
+        def reconnect(old, deadline):
+            """Inject a raw contradiction in the newly identified peer only."""
+            if old is not fixture[0]:
+                return None
+            fresh.response_hook = lambda text, rows: [
+                dict(row, raw45="4") if row["type"] == "CONFIG" else row for row in rows]
+            return runner.Session(fresh, artifacts, clock=clock,
+                                  nonce_factory=iter(("new_epoch", "new_end")).__next__)
+        with self.assertRaisesRegex(PlanFailure, "raw45.*rd_rp"):
+            self.execute(fixture, reconnect_fault=reconnect)
+        self.assertNotIn("console-reboot", self.steps)
+        self.assertEqual(fresh.adapter_writes, 0)
+        self.assertEqual(artifacts.metadata["hardware_cleanup"], "BLOCKED")
+        self.assertTrue(artifacts.residual_uncertainty)
 
     def test_fault_wrong_error_or_unexpected_success_never_satisfies_the_induced_nack(self):
         """Expected address NACK requires that exact callback failure with no write effects."""
@@ -1387,6 +1448,35 @@ class RecoveryPlanExecutionTests(unittest.TestCase):
             "recovery-ready"]["port"]
         self.assertEqual(observed["attachment"], "DETACHED")
         self.assertEqual(observed["invalidated"], "0")
+
+    def test_original_recovery_preserves_incomplete_history_but_rejects_contradictions(self):
+        """Historical gaps can precede explicit recovery, but complete conflicting bytes cannot."""
+        for value, mask in (("4", "155"), ("4", "255"), ("unknown", "155")):
+            with self.subTest(raw45=value, observed_valid_fields=mask):
+                fixture = self.fixture("reset-termination", "tusb320i")
+                peer = fixture[1]
+                def historical(text, rows):
+                    """Change just the post-init history, leaving later reconciliation intact."""
+                    if text == "profile show" and peer.operation_history == ["init"]:
+                        peer.response_hook = None
+                        return [dict(row, raw45=value, configuration="UNKNOWN",
+                                     observed_valid_fields=mask)
+                                if row["type"] == "CONFIG" else row for row in rows]
+                    return rows
+                peer.response_hook = historical
+                if value == "4":
+                    with self.assertRaisesRegex(PlanFailure, "raw45.*rd_rp"):
+                        self.execute(fixture)
+                    self.assertNotIn("recover-dead-battery", peer.operation_history)
+                    self.assertEqual(peer.adapter_writes, 0)
+                else:
+                    self.execute(fixture)
+                    self.assertEqual(peer.operation_history.count("recover-dead-battery"), 1)
+                report = json.loads((fixture[3].directory / "report.json").read_text())
+                self.assertEqual(report["exit_code"], 1 if value == "4" else 0)
+                rows = report["metadata"]["pre_recovery_baseline"]["profiles"]
+                self.assertEqual(next(row["raw45"] for row in rows if row["type"] == "CONFIG"),
+                                 value)
 
     def test_original_recovery_requires_current_port_proof_before_writes(self):
         """Supply readiness cannot substitute for a fresh detached fixture observation."""

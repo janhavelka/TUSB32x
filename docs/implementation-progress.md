@@ -3248,3 +3248,36 @@ checks the combined implementation against the prompt.
 The historical profile and protected write permission stay independent.
 The [local evidence](validation.md#audit-corrections-2026-12-29) includes
 controls, cancellation and timing. Runner integration follows separately.
+
+The core change landed in `b6492ec5a974d0400a198368ca6b504e29216931`.
+After push and fetch, `main` matched `origin/main` (0 ahead, 0 behind).
+[CI for that revision](https://github.com/janhavelka/TUSB32x/actions/runs/52537616845)
+passed all 14 jobs. That run covers the core correction only.
+
+**Fixture correction.** The lead traced the reported contradiction through
+the compiled CLI simulation, saved report and callback trace. Previously,
+an injected 45 byte of 4 reached two applies despite an observed enabled
+control. The checked response now supplies the saved baseline, raw settings
+and termination evidence together. A contradiction stops the plan before
+the first apply. A disagreement after mutation leaves the effect recorded
+and hardware cleanup blocked. Local session restoration cannot certify it.
+
+**Independent review.** A third agent using the inherited model confirmed
+that neither failed reads nor cancellation could publish a new profile or
+clear unresolved recovery. The reviewer challenged all seven variants
+with 6,912 single-byte cases, including 768 reserved encodings. The first
+integration still allowed a later good response to hide a contradiction
+during staging or after reset. The runner now checks each setter, validation
+reply and complete historical observation around reset and the identity
+read. The reviewer repeated the individual injections. Neither staging
+case wrote to the device. Each of four post-reset cases stopped after
+the reset alone. Both pre-recovery conflicts stopped before the first
+write, including one with extra mask bits. The unchanged LAI reset plan
+still completed with four modeled writes.
+
+The lead reviewed both changes against the [audit](audit-review-2026-12-29.md),
+confirmed independent extended controls and both valid 322I DRP encodings,
+and checked saved failure reasons, request counts and cleanup obligations.
+The [verification record](validation.md#audit-corrections-2026-12-29)
+separates local timing limits from software behavior. No public API,
+CLI record, CTest limit, workflow, sibling or hardware setup changed.
