@@ -1,5 +1,5 @@
 /// @file test_reset_recovery.cpp
-/// @brief Public one-shot reset/recovery scripts, uncertain effects and independent physical clocks.
+/// @brief Public reset/recovery scripts, termination evidence, effects and independent clocks.
 #include <TUSB32x/TUSB32x.h>
 
 #include "support/FakeTusb32xDevice.h"
@@ -408,17 +408,21 @@ void boundedPostconditionFailures() {
     CHECK(result.hardwareEffect == t::HardwareEffect::PARTIAL && f.bus.complete());
     CHECK(result.configuration.resetState == t::ResetState::MAY_BE_PENDING);
   }
-  for (const uint8_t value : {uint8_t{1}, uint8_t{2}, uint8_t{3}, uint8_t{4}, uint8_t{7}}) {
-    Fixture f(PARTS[0]);
-    f.initialize();
-    f.recoveryScript(0, value);
-    const auto token = f.start(true);
-    CHECK(f.finish(token).is(t::Err::CONFIGURATION_MISMATCH));
-    const auto result = f.take(token);
-    CHECK(result.hardwareEffect == t::HardwareEffect::PARTIAL && f.bus.complete());
-    CHECK(f.device.diagnostics().recoverySequenceUnresolved);
-    CHECK(result.configuration.terminationState == (value == 4 ? t::TerminationState::DISABLED
-                                                              : t::TerminationState::UNKNOWN));
+  for (const auto& part : {PARTS[0], PARTS[1]}) {
+    for (uint8_t value = 1; value <= 7; ++value) {
+      Fixture f(part);
+      f.initialize();
+      f.recoveryScript(0, value);
+      const auto token = f.start(true);
+      CHECK(f.finish(token).is(t::Err::CONFIGURATION_MISMATCH));
+      const auto result = f.take(token);
+      CHECK(result.hardwareEffect == t::HardwareEffect::PARTIAL && f.bus.complete());
+      CHECK(f.device.diagnostics().recoverySequenceUnresolved);
+      const auto proof = value == 4 ? t::TerminationState::DISABLED : t::TerminationState::UNKNOWN;
+      CHECK(result.configuration.terminationState == proof);
+      CHECK(f.device.configurationSnapshot().terminationState == proof);
+      CHECK(f.device.diagnostics().terminationState == proof);
+    }
   }
   for (const auto& part : PARTS) {
     Fixture f(part);
@@ -620,6 +624,200 @@ void wrappedWaitAndDisabledControls() {
     const auto result = f.take(token);
     CHECK(result.hardwareEffect == t::HardwareEffect::CONFIRMED && f.bus.complete());
     CHECK(result.configuration.terminationState == t::TerminationState::DISABLED);
+    if (part.is322) continue;
+    // On extended 320 parts 0A alone disabled termination. An unchanged 45
+    // must preserve that proof even though its own disable bit is clear.
+    f.clearBus();
+    f.bus.read(part.address, 0x45).rx[0] = 0;
+    uint8_t out = 0xFF;
+    CHECK(f.device.readRegisterSync(0x45, out).ok() && out == 0 && f.bus.complete());
+    CHECK(f.device.configurationSnapshot().state == t::ConfigurationState::KNOWN);
+    CHECK(f.device.configurationSnapshot().terminationState == t::TerminationState::DISABLED);
+    CHECK(f.device.diagnostics().terminationState == t::TerminationState::DISABLED);
+  }
+}
+
+// A recovery readback can supersede the termination proof without publishing a profile.
+void checkRecoveryHistory(const t::ConfigurationSnapshot& current,
+                          const t::ConfigurationSnapshot& before) {
+  const auto sameProfile = [](const t::DeviceProfile& a, const t::DeviceProfile& b) {
+    return a.portMode == b.portMode && a.sourceCurrent == b.sourceCurrent &&
+        a.sourcePreference == b.sourcePreference && a.drpDutyCycle == b.drpDutyCycle &&
+        a.ccDebounce == b.ccDebounce && a.disableUfpAccessory == b.disableUfpAccessory &&
+        a.disableTerm == b.disableTerm && a.disableRdRp == b.disableRdRp;
+  };
+  CHECK(current.state == t::ConfigurationState::UNKNOWN);
+  CHECK(current.rawConfig08 == before.rawConfig08 && current.rawConfig09 == before.rawConfig09);
+  CHECK(current.rawConfig0A == before.rawConfig0A && current.rawConfig45 == before.rawConfig45);
+  CHECK(current.rawConfigValidMask == 0x0F && current.observedValidFields == 0x9B);
+  CHECK(current.observedTimeValid && current.observedUptimeMs == before.observedUptimeMs);
+  CHECK(current.hasObservedProfile && sameProfile(current.observedProfile, before.observedProfile));
+  CHECK(current.hasVerifiedProfile && sameProfile(current.verifiedProfile, before.verifiedProfile));
+  CHECK(current.verifiedGeneration == before.verifiedGeneration);
+  CHECK(current.hasDesiredProfile == before.hasDesiredProfile);
+  CHECK(current.desiredGeneration == before.desiredGeneration);
+  CHECK(sameProfile(current.desiredProfile, before.desiredProfile));
+}
+
+t::OperationResult runBaseRecovery(Fixture& f, uint8_t initial, uint8_t finalByte) {
+  f.recoveryScript(initial, finalByte);
+  f.bus.followingCall = 2;
+  const auto token = f.start(true);
+  const auto expected = finalByte == 0 ? t::Err::OK : t::Err::CONFIGURATION_MISMATCH;
+  CHECK(f.finish(token).is(expected));
+  const auto result = f.take(token);
+  CHECK(f.bus.complete() && f.bus.calls == 4 && result.transfers == 4);
+  // Disable at tick 101, fresh completion sample at 102, then 30 ms plus 1 ms margin.
+  CHECK(f.bus.followingCallUs == 133000);
+  CHECK(result.status.is(expected));
+  CHECK(result.hardwareEffect == (finalByte == 0 ? t::HardwareEffect::CONFIRMED
+                                                : t::HardwareEffect::PARTIAL));
+  f.clearBus();
+  return result;
+}
+
+void checkBaseEvidence(const Fixture& f, t::TerminationState expected, bool unresolved) {
+  const auto diagnostics = f.device.diagnostics();
+  CHECK(f.device.configurationSnapshot().terminationState == expected);
+  CHECK(diagnostics.terminationState == expected);
+  CHECK(diagnostics.configurationState == t::ConfigurationState::UNKNOWN);
+  CHECK(diagnostics.configurationWriteUnresolved);
+  CHECK(diagnostics.recoverySequenceUnresolved == unresolved);
+}
+
+void diagnosticAfterBaseRecovery() {
+  using State = t::TerminationState;
+  struct Case {
+    uint8_t finalByte;
+    State beforeRead;
+    State after00;
+    State after04;
+  };
+  constexpr Case cases[] = {
+      {0x00, State::ENABLED, State::ENABLED, State::UNKNOWN},
+      {0x04, State::DISABLED, State::UNKNOWN, State::DISABLED},
+  };
+  for (const auto& part : {PARTS[0], PARTS[1]}) {
+    for (const uint8_t initial : {uint8_t{0}, uint8_t{4}}) {
+      for (const auto& row : cases) {
+        for (const uint8_t next : {uint8_t{0}, uint8_t{4}}) {
+          const auto priorFailures = failures;
+          Fixture f(part);
+          f.initialize(0x30, initial);
+          const auto history = f.device.configurationSnapshot();
+          CHECK(history.rawConfig45 == initial && history.verifiedGeneration == 1);
+          const auto recovery = runBaseRecovery(f, initial, row.finalByte);
+          checkBaseEvidence(f, row.beforeRead, row.finalByte == 4);
+          checkRecoveryHistory(f.device.configurationSnapshot(), history);
+
+          f.bus.read(part.address, 0x45).rx[0] = next;
+          uint8_t value = 0xFF;
+          CHECK(f.device.readRegisterSync(0x45, value).ok() && value == next);
+          CHECK(f.bus.complete() && f.bus.calls == 1);
+          checkBaseEvidence(f, next == 0 ? row.after00 : row.after04, row.finalByte == 4);
+          checkRecoveryHistory(f.device.configurationSnapshot(), history);
+          CHECK(recovery.configuration.terminationState == row.beforeRead);
+          checkRecoveryHistory(recovery.configuration, history);
+          if (failures != priorFailures) {
+            std::printf("TUSB320%s 45 history=%02X recovery=%02X diagnostic=%02X\n",
+                        part.variant == t::Variant::TUSB320I ? "I" : "", initial,
+                        row.finalByte, next);
+          }
+        }
+      }
+    }
+  }
+}
+
+void baseDiagnosticReadBoundaries() {
+  for (const auto& part : {PARTS[0], PARTS[1]}) {
+    for (const uint8_t initial : {uint8_t{0}, uint8_t{4}}) {
+      Fixture f(part);
+      f.initialize(0x30, initial);
+      const auto history = f.device.configurationSnapshot();
+      const uint8_t finalByte = initial == 0 ? 4 : 0;
+      const auto proof = finalByte == 0 ? t::TerminationState::ENABLED
+                                       : t::TerminationState::DISABLED;
+      runBaseRecovery(f, initial, finalByte);
+
+      // The failed callback fills scratch with a contrary bit.
+      auto& failed = f.bus.read(part.address, 0x45);
+      failed.rx[0] = initial;
+      failed.status = {t::Err::I2C_TIMEOUT, -99124, "diagnostic read failed"};
+      uint8_t out = 0xFF;
+      const auto status = f.device.readRegisterSync(0x45, out);
+      CHECK(status.is(t::Err::I2C_TIMEOUT) && status.detail == -99124);
+      CHECK(out == 0xFF && f.bus.complete());
+      checkBaseEvidence(f, proof, finalByte == 4);
+      const uint8_t upper = finalByte == 0 ? 0xF8 : 0xFC;
+      f.bus.read(part.address, 0x45).rx[0] = upper;
+      CHECK(f.device.readRegisterSync(0x45, out).ok() && out == upper && f.bus.complete());
+      checkBaseEvidence(f, proof, finalByte == 4);
+      checkRecoveryHistory(f.device.configurationSnapshot(), history);
+    }
+  }
+}
+
+void adverseBaseReadBeforePublication() {
+  for (const auto& part : {PARTS[0], PARTS[1]}) {
+    for (const uint8_t initial : {uint8_t{0}, uint8_t{4}}) {
+      Fixture f(part);
+      f.initialize(0x30, initial);
+      // Establish a real desired generation with a verified no-write apply.
+      const auto desired = f.device.configurationSnapshot().verifiedProfile;
+      f.proof(0x30, initial);
+      t::OperationToken token{};
+      CHECK(f.device.startApplyProfile(desired, {30, 1000}, token).inProgress());
+      CHECK(f.finish(token, 30).ok());
+      CHECK(f.take(token).hardwareEffect == t::HardwareEffect::NONE && f.bus.complete());
+      const auto history = f.device.configurationSnapshot();
+      CHECK(history.hasDesiredProfile && history.desiredGeneration == 1);
+      CHECK(history.verifiedGeneration == 2 && history.state == t::ConfigurationState::KNOWN);
+      f.clearBus();
+      const uint8_t finalByte = initial == 0 ? 4 : 0;
+      const auto proof = finalByte == 0 ? t::TerminationState::ENABLED
+                                       : t::TerminationState::DISABLED;
+      const auto recovery = runBaseRecovery(f, initial, finalByte);
+
+      // Publish a usable port after recovery so invalidation is observable.
+      f.bus.read(part.address, 9).rx[0] = 0x14;
+      f.bus.read(part.address, 8).rx[0] = 0x80;
+      f.bus.read(part.address, 9).rx[0] = 0x14;
+      CHECK(f.device.startRefreshPort({200, 1000}, token).inProgress());
+      for (unsigned i = 0; i < 3; ++i) CHECK(f.device.poll(token, 200).inProgress());
+      CHECK(f.device.poll(token, 201, 0).ok() && f.bus.complete());
+      const auto port = f.take(token).port;
+      CHECK(!port.invalidated && port.rawValidMask == 3);
+
+      f.clearBus();
+      f.bus.read(part.address, 8).rx[0] = 0x80;
+      f.bus.read(part.address, 9).rx[0] = 0x14;
+      f.bus.read(part.address, 0x0A).rx[0] = 0x30;
+      f.bus.read(part.address, 0x45).rx[0] = initial;
+      CHECK(f.device.startReadProfile({300, 1000}, token).inProgress());
+      for (unsigned i = 0; i < 3; ++i) CHECK(f.device.poll(token, 300).inProgress());
+      CHECK(!f.device.portSnapshot().invalidated);
+      checkBaseEvidence(f, proof, finalByte == 4);
+      CHECK(f.device.poll(token, 300).inProgress() && f.bus.complete());
+      checkBaseEvidence(f, t::TerminationState::UNKNOWN, finalByte == 4);
+      CHECK(f.device.portSnapshot().invalidated);
+      CHECK(f.device.cancel(token).ok());
+      const auto cancelled = f.take(token);
+      CHECK(cancelled.status.is(t::Err::CANCELLED) && cancelled.transfers == 4);
+      CHECK(cancelled.hardwareEffect == t::HardwareEffect::NONE && f.bus.complete());
+      CHECK(cancelled.port.invalidated && cancelled.port.sequence == port.sequence);
+      CHECK(cancelled.configuration.terminationState == t::TerminationState::UNKNOWN);
+      checkRecoveryHistory(cancelled.configuration, history);
+
+      // Matching the old proof after revocation cannot restore it.
+      uint8_t out = 0xFF;
+      f.bus.read(part.address, 0x45).rx[0] = finalByte;
+      CHECK(f.device.readRegisterSync(0x45, out).ok() && out == finalByte && f.bus.complete());
+      checkBaseEvidence(f, t::TerminationState::UNKNOWN, finalByte == 4);
+      checkRecoveryHistory(f.device.configurationSnapshot(), history);
+      CHECK(f.device.portSnapshot().invalidated);
+      CHECK(recovery.configuration.terminationState == proof);
+    }
   }
 }
 
@@ -765,6 +963,9 @@ int runResetRecoveryChecks() {
   everyInterruptionBoundary();
   independentPhysicalWaits();
   wrappedWaitAndDisabledControls();
+  diagnosticAfterBaseRecovery();
+  baseDiagnosticReadBoundaries();
+  adverseBaseReadBeforePublication();
   recoveryHistoryAndExplicitRestart();
   resetAcceptanceAndOtherTransitionGate();
   std::printf("%s %zu reset/recovery checks\n", failures == 0 ? "PASS" : "FAIL", checks);

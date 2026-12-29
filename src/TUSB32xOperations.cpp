@@ -525,8 +525,8 @@ void TUSB32x::acceptRead() {
   }
 }
 
-// Partial observations may revoke existing proof, but cannot repair whole
-// configuration trust or certify historical mode/reset/recovery sequences.
+/// @brief Revoke contradicted control evidence before the next owner poll.
+/// A single byte cannot establish termination, publish a profile or resolve a sequence.
 void TUSB32x::observeControl(uint8_t reg, uint8_t value) {
   // SLLSEO5D Table6-10 p20: DRP00/11 are semantically equivalent, but composing
   // from the older byte would silently recode MODE_SELECT. Keep profile trust
@@ -552,16 +552,22 @@ void TUSB32x::observeControl(uint8_t reg, uint8_t value) {
     invalidateConfiguration();
     return;
   }
-  // A complete P can establish termination without full configuration trust.
-  // A changed disable bit invalidates that independent proof immediately, even
-  // if a later read fails before this new P can replace the old raw observation.
   const auto& info = *detail::findVariant(_config.variant);
   if (_configuration.terminationState != TerminationState::UNKNOWN) {
-    const bool termChanged = reg == 0x0A && info.hasExtendedControls &&
-        ((value ^ _configuration.rawConfig0A) & 0x01U) != 0;
-    const bool rdRpChanged = reg == 0x45 && info.hasRdRp &&
-        ((value ^ _configuration.rawConfig45) & 0x04U) != 0;
-    if (termChanged || rdRpChanged) invalidateConfiguration();
+    if (reg == 0x0A && info.hasExtendedControls &&
+        ((value ^ _configuration.rawConfig0A) & 0x01U) != 0) {
+      invalidateConfiguration();
+    }
+    if (reg == 0x45 && info.hasRdRp) {
+      // On base 320/I, recovery can prove the sole disable bit after the last
+      // complete profile (SLLSEN9F Table 7-7). On extended 320 parts either
+      // control can disable termination, so compare each with its own profile bit.
+      const bool expectedDisabled = info.hasExtendedControls
+          ? (_configuration.rawConfig45 & 0x04U) != 0
+          : _configuration.terminationState == TerminationState::DISABLED;
+      const bool disabled = (value & 0x04U) != 0;
+      if (disabled != expectedDisabled) invalidateConfiguration();
+    }
   }
   if (_configuration.state == ConfigurationState::KNOWN && _configuration.hasVerifiedProfile) {
     uint8_t expected = 0;

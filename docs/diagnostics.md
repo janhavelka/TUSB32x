@@ -20,6 +20,14 @@ initialization or repair trust. Contrary control evidence can invalidate trust
 and dependent port validity. Reading a reset bit of one records MAY_BE_PENDING
 without inventing a completion timestamp; subsequent reconciliation establishes
 its own fresh 96-tick wait anchor. A later raw zero cannot prove completion.
+
+On TUSB320/I, register 45 bit 2 is the only termination control. A raw read
+checks the current proof, which may come from a newer recovery readback than
+the cached profile. Disagreement revokes termination evidence in both
+`configurationSnapshot()` and `diagnostics()`. On LI/HI/LAI/HAI, compare
+each disable bit with its own observation because either control can disable
+termination. A raw read cannot prove a recovery sequence or renew lost trust.
+
 Protected 45 bits 1:0 are outside profile equality. A contradictory read revokes
 their write-image permission without blocking independent supported fields;
 only complete managed proof renews that permission.

@@ -26,9 +26,10 @@ Original TUSB320/I need an explicit reset to refresh attached-current tracking.
 A register read alone cannot establish that refresh. See the guides for exact-part
 supply, VBUS_DET and VCONN limits.
 
-The [29 December audit review](https://github.com/janhavelka/TUSB32x/blob/main/docs/audit-review-2026-12-29.md)
-records two open issues. See [termination evidence after base recovery](docs/device-behavior.md)
-and [contradictory fixture reports](docs/hil-runner.md) before relying on those results.
+On the original TUSB320/I, a [recovery readback](docs/device-behavior.md)
+can establish termination independently of the last complete profile.
+A later conflicting read revokes that evidence immediately.
+See the [fixture runner warning](docs/hil-runner.md) about contradictory reports.
 
 ## Build and use
 

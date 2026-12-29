@@ -3219,3 +3219,32 @@ output and runner fixtures, and checked the commands against
 filters selected four registrations each in the Debug inventory. Local
 Markdown link, symbol and whitespace checks passed. No implementation
 tests, firmware or hardware work ran for this prompt-only change.
+
+## Implement the two audit corrections, 2026-12-29
+
+The [maintenance prompt](prompts/FIX_AUDIT_FINDINGS_2026-12-29.md) started on
+`main` at `f4b365593cbfa9f327ff188341e1d05ad8aed0ee`, equal to fetched
+`origin/main` (0 ahead, 0 behind). The index was clean. Untracked `.vscode/`
+was left alone. There was no parent AGENTS.md. Reviewed the local contracts,
+guides, test inventory and `.github/workflows/ci.yml`. Kept the shared owner,
+CLI schema, existing test registrations, firmware gates and release scope.
+
+Rechecked two read-only peers on clean local main branches. Both reviews
+included AGENTS.md and `.github/workflows/ci.yml`.
+
+| Peer | Current paths and decision |
+| --- | --- |
+| TMP1x2 `04c73cdd60b8dc29c44a24bd3bfe2410a175dcc5` | `include/TMP1x2/TMP1x2.h`, `src/TMP1x2Operations.cpp`, `examples/common/Tmp1x2Cli.cpp`, `test/cli/test_cli.cpp`, `tools/hil_tmp1x2_runner.py`, `tools/test_hil_tmp1x2_runner.py`. Check retained results and reject inconsistent reports. Sensor conversion timing has no role here. |
+| 24Cxx `c5e3f616599706759f9fcba0ba5e74f395fd6c4b` | `include/EEPROM24Cxx/EEPROM24Cxx.h`, `src/EEPROM24Cxx.cpp`, `examples/common/Eeprom24CxxCli.cpp`, `test/test_cli/test_cli.cpp`, `tools/hil_runner.py`, `tools/test_hil_runner.py`. Verify primary failure and restoration independently. EEPROM scratch recovery is device-specific. |
+
+Two agents using the inherited model own the C++ recovery and Python fixture
+changes respectively. The lead owns the compiled CLI replay, integration,
+documentation and Git. Both agents and the lead reproduced their respective
+failures before changing production logic. A separate read-only reviewer
+checks the combined implementation against the prompt.
+
+**Core correction verified.** Reviewed the diagnostic and managed paths into
+`observeControl`. The current state identifies the sole base disable bit.
+The historical profile and protected write permission stay independent.
+The [local evidence](validation.md#audit-corrections-2026-12-29) includes
+controls, cancellation and timing. Runner integration follows separately.

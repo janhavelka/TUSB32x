@@ -4777,3 +4777,33 @@ build/host-basic/tusb32x_host_basic.exe
 Local test evidence under `build/` is excluded from Git. Historical CI and
 firmware results retain their recorded revisions. No new firmware image,
 board, physical timing, serial or electrical qualification is claimed.
+
+## Audit corrections, 2026-12-29
+
+At `f4b3655` eight of sixteen base recovery cases failed in both public
+views. Eight controls passed. A contrary managed 45 read also left a fresh
+port usable before cancellation. The corrected `tusb32x_operations` ran
+92,711 reset/recovery checks. Both the core agent's separate Debug build
+and the lead's rebuilt native tree passed all four focused suites.
+
+```text
+cmake -S . -B build/native -DTUSB32X_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/native --config Debug --parallel 4
+ctest --test-dir build/native -C Debug -R "^tusb32x_(operations|protocol|diagnostics|port)$" --no-tests=error --output-on-failure
+ctest --test-dir build/native -C Debug -R "^(doxygen|core_contracts|tusb32x_compile_contracts|tusb32x_package_consumer)$" --no-tests=error --output-on-failure
+```
+
+The second selection passed 4/4. The tests-OFF Release host consumer rebuilt
+and passed its simulated owner checks. Version check and the workflow source
+guard passed. No hardware was accessed.
+
+Fresh TI downloads matched the archived SHA-256 values for SLLSEN9F,
+SLLSEP2D, SLLSEQ8D and SLLSEO5D. Rechecked base §7.4.3 p. 14 and Table 7-7
+pp. 17–19, LI/HI and LAI/HAI Tables 8–11 pp. 17–20 and 322I Tables 6-8
+through 6-10 pp. 17–20. No separate applicable correction surfaced in the
+targeted TI search. Base 45 bits 1:0 still have no published numeric default.
+Verified the [pinned sources](reference/public-implementations.json) for the
+TI-hosted Linux driver, regmap core and Betrusted driver. The kernel's masked
+update uses the shifted value. The community Try.SRC value 04 conflicts with
+the extended TI preference field and remains rejected. No write permission
+or physical behavior is inferred from those sources.

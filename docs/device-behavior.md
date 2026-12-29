@@ -350,12 +350,13 @@ The final zero control proves base termination ENABLED. Final 04 proves DISABLED
 but leaves sequence history unresolved; nonzero internal bits leave termination
 UNKNOWN. This scalar observation does not replace the historical full profile.
 
-**Known issue, 29 December 2026.** A subsequent diagnostic read of 45 compares
-bit 2 with the historical profile byte. When recovery changed that bit, the
-driver can keep a contradicted termination state or discard a matching one.
-Treat the cached state as unreliable in that interval. A successful complete
-reconciliation can refresh current profile evidence. It cannot certify an
-incomplete recovery sequence.
+On the base parts, subsequent diagnostic and managed reads compare 45 bit 2
+with the current termination state. For example, a historical 04 followed by
+successful recovery to 00 leaves ENABLED. Another 00 preserves it. A new 04
+immediately makes termination UNKNOWN and invalidates the port, even if the
+owner cancels the observation before publication. A later scalar 00 cannot
+restore the proof. Only a complete observation can refresh the profile, and
+an incomplete recovery still needs its own explicit sequence.
 
 ## One-shot reset and post-reset proof
 

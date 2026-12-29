@@ -14,9 +14,8 @@ and [validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-im
 
 ### Added
 
-- Documented two open issues found while checking past audits. Base recovery
-  can leave stale termination evidence after a diagnostic read. The fixture
-  runner can accept conflicting raw and decoded termination data.
+- Documented that the fixture runner can accept conflicting raw and decoded
+  termination data.
 - Added repeatable fuzz tests with transfer, output, serial-session and archive
   faults. Registered them in native/Python checks and the existing Linux sanitizer
   job. Tests use existing tools and require no hardware or SDK installation.
@@ -85,6 +84,9 @@ and [validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-im
 
 ### Fixed
 
+- TUSB320 and TUSB320I now check subsequent register 45 reads against the
+  latest termination evidence after dead-battery recovery. A matching read
+  preserves it and a conflicting read immediately invalidates it.
 - Closed final integration gaps: Arduino/native-IDF examples now expose primary
   callback-kind evidence for readonly/soak plans, and Arduino rejects further
   commands after suspected USB receive loss while existing owner work continues.

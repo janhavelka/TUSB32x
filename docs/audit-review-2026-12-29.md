@@ -32,6 +32,10 @@ number of distinct problems.
 
 ### 1. A diagnostic read can preserve the wrong termination state after recovery
 
+**Fixed on 29 December 2026.** The [permanent regressions](../test/test_reset_recovery.cpp)
+now pass all 16 combinations and check cancellation before publication.
+The table below preserves the original failing observations.
+
 **Reproduced with simulated TUSB320 and TUSB320I callbacks.** After a successful dead-battery
 recovery the application can read `0x45 = 0x04` and still see `ENABLED` in
 both `configurationSnapshot()` and `diagnostics()`. Even an unchanged device

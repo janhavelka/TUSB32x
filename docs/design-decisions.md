@@ -899,3 +899,11 @@ See [audit findings](audit/review-23-25.md) and [adapter integration](idf-transp
   Suspected loss permanently closes command input, without cancelling existing
   work or blocking output. Do not resize the live S2 CDC queue or infer a reliable
   overflow notification from the S3 SDK, which can silently drop a packet suffix.
+
+## Termination evidence after base recovery, 2026-12-29
+
+The base TUSB320/I has one disable bit, so a known termination state already
+identifies the expected 45 bit 2. Compare against that state after recovery.
+Keep the last complete profile intact for history and the protected-bit
+write permission separate. Extended 320 parts still need both profile bits
+because either control can produce DISABLED. No extra cached image is needed.

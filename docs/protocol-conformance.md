@@ -1,5 +1,12 @@
 # Core protocol conformance
 
+The 29 December 2026 follow-up adds `diagnosticAfterBaseRecovery`,
+`baseDiagnosticReadBoundaries` and `adverseBaseReadBeforePublication` to
+[`tusb32x_operations`](../test/test_reset_recovery.cpp). Both original parts
+use the last independent 45 bit 2 proof across raw reads and interrupted
+profile acquisition. The tests check immediate port invalidation, retained
+generations, write effects, failed-read output and recovery history.
+
 Prompt 37 independently rechecked this matrix against the current implementation
 on 2026-10-29. See [final core review](final-audit.md) for reviewed revision,
 fresh Debug/Release execution and preserved qualification limits. The commands
