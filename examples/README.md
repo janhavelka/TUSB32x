@@ -47,5 +47,5 @@ paths per target and SDK version. These examples compile/link from a renamed
 archive without this checkout or sibling paths. Firmware identity reports unknown Git/tree for extracted
 sources instead of borrowing a parent repository. No install/export interface,
 flashing, fixture action or physical Type-C qualification is implied. The
-[repository-only validation record](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/validation.md) identifies the actual tested revisions
+[repository-only validation record](https://github.com/janhavelka/TUSB32x/blob/main/docs/validation.md) identifies the actual tested revisions
 and artifacts; a later documentation revision does not inherit an earlier CI run.

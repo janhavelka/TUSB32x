@@ -133,5 +133,5 @@ owns no recovery or USB power policy.
 
 The registered `tusb32x_diagnostics` suite exercises raw framing and rejection,
 possible failed writes, accounting, retained effects and the complete projection
-table. See [test commands](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/test/README.md)
+table. See [test commands](https://github.com/janhavelka/TUSB32x/blob/main/test/README.md)
 and [API contracts](api-contracts.md) for exact precedence and lifetime rules.

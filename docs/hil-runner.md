@@ -341,11 +341,16 @@ be consumed, restores local values and verifies a fresh end marker.
 
 ## Host checks
 
+Build the [shared CLI fixture](CLI.md#verification-and-evidence) first.
+CTest supplies its generated executable path. The direct transcript command
+below uses the Windows multi-configuration Debug path. For a single-configuration
+build omit `Debug/`, and on Unix omit `.exe`.
+
 ```text
 python tools/test_tusb32x_hil_runner.py
 python tools/test_tusb32x_observation.py
 python tools/test_cli_transcript.py --host build/native/test/Debug/tusb32x_cli_host.exe
-ctest --test-dir build/native -C Debug -R "hil_runner|cli_transcript|cli_contract" --output-on-failure
+ctest --test-dir build/native -C Debug -R "hil_runner|cli_transcript|cli_contract" --no-tests=error --output-on-failure
 ```
 
 The single hil_runner registration includes planning/pre-open/dry-run guards,
@@ -361,8 +366,9 @@ serial/I2C/CC/IRQ/VBUS qualification remains NOT RUN.
 
 ## Explicit physical fixture suites
 
-Repeat `--suite orientation`, `--suite accessory`, `--suite role-current` and
-`--suite interrupt` to select this work. There is no `--all` or implicit mutation.
+Repeat `--suite` with the desired fixture names. The seven choices are
+`orientation`, `accessory`, `role-current`, `interrupt`, `reset-termination`,
+`fault` and `console`. There is no `--all` or implicit mutation.
 Selection authorizes the listed ordinary CLI mutations, not power control,
 flashing, a VBUS switch, autonomous retries or a change to board USB policy.
 Readonly remains the default. Consecutive observation and fixture groups retain

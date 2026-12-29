@@ -30,59 +30,38 @@ current subset, exact silicon gates and evidence limits, and
 qualification remains separate. Do not describe planned interfaces, commands
 or builds as implemented or tested.
 
-The initial implementation is complete. Numbered prompts are retained in the
-[archive](docs/archive/prompts/README.md) as historical requirements. Do not
-restart them during ordinary maintenance unless the user explicitly requests it.
-
-- Read [the parent rules](../AGENTS.md), the [engineering contract index](docs/prompts/README.md)
-  and the affected current guide before changes. Shared contracts remain active;
-  archived stage instructions explain the initial implementation process.
-- Before **every prompt**, re-audit relevant current sibling public declarations,
+- Read the parent AGENTS.md if present, the [engineering contract index](docs/contracts/README.md)
+  and the affected current guide before changes.
+- Before **each task**, re-audit relevant current sibling public declarations,
   code, examples, CLI, tests, Python runners, workflows and AGENTS.md. Record
   revisions, dirty state, exact sources and conventions adopted or rejected.
   Historic reports are evidence to revisit, not permission to skip this step.
-- Use [ENGINEERING_BASELINE](docs/prompts/ENGINEERING_BASELINE.md) for exact API,
+- Use [ENGINEERING_BASELINE](docs/contracts/ENGINEERING_BASELINE.md) for exact API,
   status, state and file names. Resolve source conflicts explicitly and update
   affected code, tests and documentation together. Do not add competing aliases.
 - Sibling projects, including FieldCore-node, are read-only references unless the
   user requests changes there. This library must also serve ordinary C++ owners,
   Arduino and native ESP-IDF without a FieldCore dependency.
 
-## Git workflow: one branch for the whole promptset
+## Git workflow
 
-The user authorizes commits and synchronization for this work. These rules apply
-to each numbered implementation prompt and to completed maintenance work here.
+Routine commits and synchronization are authorized. Before editing, inspect
+the index, worktree, branch and upstream. Fetch and compare histories.
+Fast-forward when safe. Continue maintenance on the intended branch. For
+a new multi-stage implementation, create one branch from the synchronized
+base unless the user already created it. Record the branch and base in
+the progress file and keep the same branch across agents and sessions.
 
-- Before editing, inspect status, staged changes, current branch and upstream.
-  Fetch the configured remote and compare histories. Fast-forward when safe;
-  preserve local and concurrent work. A dirty worktree alone is not a blocker.
-- At the start of a **new promptset execution**, create and check out one new
-  branch from the synchronized intended base before prompt 1 implementation work.
-  Use a descriptive name such as `promptset/tusb32x-implementation-YYYYMMDD` and
-  an unused suffix if needed. If the user already created a branch for this run,
-  use it instead of creating a second one. Record its name and base commit in
-  the progress file; establish its same-name upstream on the first push.
-- Keep that **same execution branch for the entire promptset**, including later
-  sessions and subagents. Resuming a recorded execution does not create a new
-  branch. Do not create a branch/worktree per prompt or agent, or move work to
-  main when a prompt finishes. A later, separate promptset execution gets its
-  own new branch. Editing or auditing prompts alone is maintenance, not the start
-  of their implementation execution.
 - Assume other agents or the user may be editing. Stage only files or hunks owned
   by this task, including reviewed subagent changes. Never stash, discard,
   overwrite or commit unrelated work. Inspect the staged diff before committing.
-- **Commit and sync after every completed prompt**, before reporting completion
-  or starting the next prompt. Also commit and sync during a prompt whenever a
-  coherent, checked unit is ready: for example, an API with its docs and tests,
-  a verified protocol step, or a complete runner improvement. Do not wait for the
-  entire promptset or force unrelated work into one large final commit.
+- Commit and sync each coherent, checked unit with its tests and documentation.
+  Do this before reporting completion or starting a separate task.
 - A commit must stand on its own: include required implementation, relevant
   tests, source Doxygen, affected guides and changelog changes. Run appropriate
   checks first. Do not commit broken intermediate edits simply to create a
   checkpoint; do not create empty commits when a completed review changes nothing.
-- Write concise commit messages describing the resulting change in plain
-  engineering language. Mention a prompt number when useful, but give the actual
-  change a name rather than only "prompt done" or "updates".
+- Write concise commit messages describing the resulting change.
 - **Sync means fetch, safely integrate upstream changes if needed, push this
   branch to its configured upstream, and verify synchronization.** A local commit
   or successful fetch alone is not a sync. If histories diverge, preserve both
@@ -157,28 +136,12 @@ to each numbered implementation prompt and to completed maintenance work here.
   SDKCONFIG paths; see `examples/esp_idf/basic/README.md`. Register/run the native
   application fault cases and `tusb32x_idf_example_config` when changing this path.
 
-- **Initial promptset exception requested by the user:** remote CI belongs to
-  prompt 34 only. Prompts 1–33 and 35–38 do not dispatch, poll, wait for or require
-  remote CI results, including after substantive fixes or a commit/sync. This
-  overrides the parent's recurring exact-final-commit CI requirement for this
-  first implementation promptset. A later explicit user request can change it.
-- Inspect relevant checked-in workflow definitions during the initial audit;
-  reuse their commands, pinned tools, generated-file rules and test registration.
-  Revisit definitions when affected by a change or during prompt 34. A prompt's
-  request to inspect peer CI means source review, not checking remote run status.
-- Run focused local checks for each meaningful change. Documentation-only work
-  needs applicable text/link/consistency checks. Keep required local behavior,
-  documentation, package and firmware checks; repeat affected checks after fixes,
-  not the entire matrix after every small change.
-- Prompt 34 verifies its completed implementation through the supported remote
-  matrix. Repeat affected CI jobs there only for a confirmed failure or changed
-  workflow/tool/build inputs. Later prompts use local evidence and retain the
-  earlier run's actual SHA; never claim that run verifies a later final commit.
-- Existing automatic runs may still happen on push; observing them is not a
-  completion gate outside prompt 34. Preserve existing triggers, hooks and
-  required merge/release checks. This exception does not authorize bypassing
-  protection or publishing a release. After the initial promptset, the parent
-  CI policy applies unless the user gives different instructions.
+- Review the checked-in workflow and reuse its commands, pinned tools,
+  generated-file rules and test registration. Peer review means inspecting
+  source, without querying remote runs on sibling projects.
+- Follow the parent CI policy if present. Verify remote results on the exact
+  final commit and record the actual tested SHA. Preserve triggers, hooks
+  and merge/release checks. Never extend a previous run's result to later edits.
 - Fix confirmed failures without weakening assertions, skipping required suites,
   suppressing documentation warnings or changing triggers to obtain green output.
   Respect existing hooks and required checks.
@@ -308,12 +271,12 @@ Do not create empty files or successful hardware stubs to fill the tree.
 
 ## TUSB32x silicon rules
 
-- Treat [CHIP_EVIDENCE](docs/prompts/CHIP_EVIDENCE.md), public implementations and
-  these prompts as claims to verify, not silicon authority. Before implementing
+- Treat [CHIP_EVIDENCE](docs/contracts/CHIP_EVIDENCE.md), public implementations and
+  local notes as claims to verify, not silicon authority. Before implementing
   a register, timing or sequence, confront it with the exact current TI datasheet,
   errata and cited source bytes. Inspect helper semantics and variant context.
   Never invent missing facts or change expected tests to match copied code.
-- Record conflicts and correct all affected prompts/contracts, constants, tests,
+- Record conflicts and correct all affected contracts, constants, tests,
   Doxygen and guides when evidence changes. Keep unsupported facts gated; do not
   silently choose the convenient source. Hardware observations require an exact
   part/board/firmware/fixture/trace and do not establish family-wide behavior.
@@ -348,7 +311,7 @@ Do not create empty files or successful hardware stubs to fill the tree.
 ## Examples, tooling and documentation
 
 - Maintain one shared CLI and thin Arduino/native-IDF front ends using
-  [CLI_CONTRACT](docs/prompts/CLI_CONTRACT.md). Keep help, aliases, strict parsing,
+  [CLI_CONTRACT](docs/contracts/CLI_CONTRACT.md). Keep help, aliases, strict parsing,
   typed output, bounded console work and cached/live/staged/write semantics aligned.
 - Keep firmware commands tied to single core operations. Python runners sequence
   repeated reads, dumps, soak tests and fixture suites, taking each owned result.
@@ -361,18 +324,17 @@ Do not create empty files or successful hardware stubs to fill the tree.
   tool is unavailable, report that check and continue independent work.
 - Use the actual repository commands. Maintained checks are
   CMake/CTest with `TUSB32X_BUILD_TESTS=ON`, version `check`, Doxygen, contract,
-  Python and package guards, then relevant S2/S3 Arduino/native-IDF links. The
-  prompts define exact names; no command is considered passed merely by existing.
+  Python and package guards, then relevant S2/S3 Arduino/native-IDF links. Only report checks that actually ran.
 - Documentation accompanies each behavior change: file/type/member/function
   Doxygen, Python docstrings, affected README/CHANGELOG/guides and validation.
   Document units, ownership, lifetimes, preconditions, side effects, error meaning
   and work bounds. Explain subtle masks, wait anchors and state invariants near
-  the implementation. Prompts 35–36 reconcile documentation maintained throughout.
-- Follow [MAINTAINABILITY](docs/prompts/MAINTAINABILITY.md). Documentation checks
+  the implementation.
+- Follow [MAINTAINABILITY](docs/contracts/MAINTAINABILITY.md). Documentation checks
   must catch missing comments and hidden public APIs, not just produce no warnings.
 - `library.json` is version truth. Use the generator's
   sync/check/bump/set workflow; do not hand-edit generated Version.h. Keep package,
-  component, CMake and Doxygen versions aligned. Do not bump a release per prompt.
+  component, CMake and Doxygen versions aligned. Change versions only for intentional releases.
 - Preserve evidenced maintainer/license metadata and vendor terms. Keep reference
   URLs, revisions, retrieval dates and SHA-256 hashes. Do not compile or package
   vendor reference sources as production code or invent tested support claims.
@@ -380,13 +342,13 @@ Do not create empty files or successful hardware stubs to fill the tree.
 ## Delegation and completion
 
 - Subagents and model selection by task complexity are authorized. Follow
-  [AGENT_WORKFLOW](docs/prompts/AGENT_WORKFLOW.md), use available runtime models,
+  [AGENT_WORKFLOW](docs/contracts/AGENT_WORKFLOW.md), use available runtime models,
   assign disjoint write scopes and freeze shared contracts before parallel edits.
   Delegate independent work; the lead integrates and reviews returned evidence.
-- Keep `docs/implementation-progress.md` current during execution: prompt status,
+- Keep `docs/implementation-progress.md` current during execution: task status,
   branch, sources re-audited, decisions, checks, completed commits, sync status and
   unresolved work. Use `docs/design-decisions.md` for material contract choices.
-- Before finishing each prompt: review the full change, run appropriate checks,
+- Before finishing each task, review the full change, run appropriate checks,
   update documentation, commit coherent completed work, sync and verify upstream.
   Fix locally resolvable failures. Record real limitations rather than claiming
   completion from plans, tests that did not run or an unsuccessful push.
@@ -394,101 +356,32 @@ Do not create empty files or successful hardware stubs to fill the tree.
   with links to useful files. Keep hardware qualification separate from software
   readiness and avoid claiming support beyond the evidence.
 
-## Arduino adapter checks
+## Adapter, runner and distribution checks
 
-Prompt 23 adds two registered recording-backend suites for the actual example
-adapter at 1000Hz and 100Hz ticks. The current Windows host matrix has 76 tests,
-including actual application regressions.
-Run the real SDK fixtures with scripts/pio.cmd run -d test/arduino_sdk -e arduino_s2
--e arduino_s3. These link Arduino 3.3.11/IDF5.5.5 on pinned pioarduino 55.03.311;
-no flash or board qualification is implied. Read docs/arduino-transport.md before
-using the adapter: same initialization core, globally disabled HAL locks,
-shared gate, prewarmed handles, qualified CPU overhead and controller-wide
-retirement after a failed receive are required. Framework types stay outside core.
-
-## Native IDF adapter checks
-
-Prompt 25 adds `tusb32x_idf_transport_1000` and `tusb32x_idf_transport_100` to the
-registered host matrix (76 Windows suites). Run independent actual SDK links with
-`scripts/pio.cmd run -d test/idf_sdk -e idf_s2 -e idf_s3`. The adapter supports the
-audited native IDF5.5.5/6.1.0 configurations only; read `docs/idf-transport.md` for copied
-handle metadata, synchronous mode, same-core task pinning, shared serialization,
-qualified overhead and controller retirement. Do not introduce Arduino into the
-native fixture or infer board timing qualification from a linked image.
-
-## Dedicated CI checkpoint
-
-Prompt 34 owns `.github/workflows/ci.yml`: five Linux host configurations, separate
-Python/docs/package owners, four extracted Arduino images and native IDF 5.5.5/6.1
-images for S2/S3. Firmware jobs share one identified archive; source builds remain
-diagnostic alternatives. `python tools/check_ci.py` requires pinned PyYAML 6.0.3
-and checks the actual workflow. Its negative fixtures run once in validate_runner.
-Use `python tools/validate.py --checks native,contracts --configs Debug --compiler
-clang++-18 --sanitize` for the Linux sanitizer row. Never resolve compiler or Python
-launcher symlinks before execution: driver spelling and virtualenv location matter.
-CI artifacts retain logs, inventories, JUnit and package/image evidence for seven
-days. Only terminal jobs on the recorded tested SHA establish remote PASS; later
-documentation commits do not inherit that proof or require another remote gate.
-
-## Explicit fixture runner checks
-
-Prompt30 adds orientation/accessory/role-current/interrupt plans to the existing
-runner, with --fixture/--fixture-config and expected firmware commit/framework/
-target required for physical work. Read docs/hil-runner.md and docs/hardware-validation.md.
-Use existing hil_runner (finite 180s) and cli_transcript registrations; they exercise
-deterministic observations and the actual shared CLI/core only. No hardware is
-opened by ordinary tests. Missing equipment/input remains NOT RUN, closed silicon
-gates BLOCKED, failed evidence FAIL. A successful local restoration cannot certify
-device cleanup. Never retry uncertain mutations or restore an old source role
-after partner, target or supply assumptions change.
-
-Prompt31 adds reset-termination/fault/console under the same registrations.
-Run tools/test_tusb32x_recovery.py for focused expectation/guard/plan failures,
-and the normal runner/transcript registrations for integration. Expected terminal
-codes are fixed before admission; actual failed payloads and effects stay recorded.
-Unplanned failure, capture loss or missing cleanup still prevents PASS. Base
-fault power-cycle source startup requires new owner-selected recovery, never old
-readiness replay. Base console requires declared continuous target VDD across the
-separately authorized MCU reboot. See the maintained runner/hardware guides.
-
-
-## Implemented package checks (prompt 32)
-
-Run `python tools/test_check_package.py -v`, pack with
-`scripts\pio.cmd pkg pack . --output build/TUSB32x.tar.gz`, then
-`python tools/check_package.py --archive build/TUSB32x.tar.gz --out build/package-check`.
-The manifests contain the same 77 literal file names. Preserve the two firmware
-identity scripts and shared example inputs; exclude local sdkconfig/locks, caches,
-binaries, private evidence and reference/vendor files. check_package validates
-bounded portable names/types/content and mtime-only PAX before manual extraction,
-then compiles/links/runs a copied public consumer in a renamed external workspace.
-This is not a sandbox for arbitrary CMake; only trusted locally packed sources
-are built. Child core consumption requires no Git/Python/Doxygen/PlatformIO and
-uses add_subdirectory/target TUSB32x; no install/export API is claimed.
-CTest also registers tusb32x_package_safety (60s), tusb32x_package_consumer
-(120s) and tusb32x_package_origins (160s). The consumer creates a real test tar
-without requiring PIO; origins rejects injected checkout/outside compiler headers.
-Compile-only headers remain separate from the registered runtime checks.
-The selected extracted Arduino/native-IDF S2/S3 rows are recorded
-in validation; full remote matrix remains prompt34 and hardware remains separate.
-
-
-The prompts31/32 independent audit requires actual compiler dependency provenance,
-not only compile_commands/source directory checks. Keep detected compiler/SDK
-include roots and used dependency evidence with the clean consumer. Base fixture
-power-cycle intent sets a durable base_recovery_required run fact before the
-operator step; carry it across suite sessions, and clear it only after a newly
-qualified explicit typed recovery. UFP fault success and old startup declarations
-cannot grant later source-capable work. These are host evidence guards, not a core
-scheduler or automatic recovery policy.
-
-
-The completed prompt-34 audit verified run 40782369910 at
-`c50f8ddda8809425ede2161586466c95fa650ae6`: 14 jobs PASS and eight extracted
-firmware images, with no physical qualification. See [validation](docs/validation.md)
-for artifacts and prior attempts. Retain that actual tested SHA during later
-prompts; reporting commits and later local checks do not extend its remote proof
-or create a new remote gate.
+- The recording backends exercise adapter behavior at 1000 Hz and 100 Hz.
+  For SDK links use `scripts/pio.cmd run -d test/arduino_sdk -e arduino_s2
+  -e arduino_s3` and `scripts/pio.cmd run -d test/idf_sdk -e idf_s2 -e idf_s3`.
+  Follow [Wire prerequisites](docs/arduino-transport.md) and
+  [native IDF prerequisites](docs/idf-transport.md). Linking does not qualify
+  timing, serialization, controller retirement or board behavior.
+- For fixture changes run `python tools/test_tusb32x_fixtures.py` and
+  `python tools/test_tusb32x_recovery.py` plus the registered runner and
+  transcript checks. Keep expected outcomes independent of the observation.
+  Missing equipment remains NOT RUN. Preserve failed operations, effects,
+  cleanup obligations and uncertainty. Local cleanup cannot prove hardware
+  recovery. A base power-cycle plan must carry `base_recovery_required` across
+  sessions until a newly qualified recovery completes. A console reboot on
+  a base part requires declared continuous target VDD.
+- Use `python tools/test_check_package.py -v`, then
+  `scripts\pio.cmd pkg pack . --output build/TUSB32x.tar.gz` and
+  `python tools/check_package.py --archive build/TUSB32x.tar.gz --out build/package-check`.
+  Build only trusted locally packed sources. Preserve both manifest allowlists,
+  firmware identity scripts, clean extraction and actual compiler dependency
+  checks. Keep local settings, caches, binaries and reference files out.
+- `python tools/check_ci.py` checks the real workflow using PyYAML 6.0.3.
+  Its negative fixtures run in `validate_runner`. Preserve compiler and
+  Python launcher spellings. See [CI matrix](docs/development.md#declared-ci-matrix)
+  and [validation](docs/validation.md) for coverage and evidence.
 
 ## Commit and pull request attribution
 

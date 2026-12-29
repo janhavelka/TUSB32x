@@ -1,11 +1,10 @@
 # First-board bring-up plan
 
-Prepared 2026-10-29. No board, schematic, port or authorized hardware session
-exists yet. Every physical stage below is **NOT RUN**. Use the
+Every physical stage below remains **NOT RUN**. Use the
 [design checklist](board-design-checklist.md) first and retain the fuller
 [hardware evidence rules](hardware-validation.md) and [runner guide](hil-runner.md).
 
-## Prepare before a board exists
+## Prepare for a board session
 
 Record the exact target/role decisions in the checklist. Prepare an evidence
 directory per later session containing schematic/BOM/layout revisions, assembly
@@ -41,7 +40,7 @@ not wiring or silicon behavior.
 | 7. Qualified partner observation | Attach a known compatible partner in both orientations; record CC and VBUS independently, plus raw/status/time evidence. | Observations agree with the declared fixture; register freshness is not assumed to prove current resampling. |
 | 8. Explicit mutation suites | Separately authorize profile/IRQ/reset/recovery/fault tests with fixture preconditions and expected results selected beforehand. | Exact runner reports and traces support the scoped claim; uncertain writes are never blindly retried or rolled back. |
 
-For stage3 use the [Arduino adapter](arduino-transport.md) or
+For stage 3 use the [Arduino adapter](arduino-transport.md) or
 [native-IDF adapter](idf-transport.md) qualification contract. Stages can iterate
 during engineering, but a diagnostic experiment is not a passing qualification.
 The examples default to diagnostic-only configuration until board readiness and
@@ -91,7 +90,7 @@ selection and the documented framing; one callback can contain multiple physical
 bus phases. Primary write-callback count must not increase during this read-only
 sequence; write-read callbacks do send pointer bytes.
 
-For LAI expect ascending ID bytes `30 32 33 42 53 55 54 00` and revision02.
+For LAI expect ascending ID bytes `30 32 33 42 53 55 54 00` and revision 02.
 An unexpected revision, failed read or incomplete output stops acceptance; do
 not change the configured model to make initialization pass. See the
 [identity policy](variant-matrix.md#identity-and-revision-policy).
@@ -115,11 +114,11 @@ See [software validation setup](software-validation-setup.md) for the optional
 WSL 2 installation, Linux test commands and separate IDF environment setup.
 
 No account link is required. Existing host tools already cover the portable
-suite. IDF6.1 and Linux sanitizer checks now have remote PASS evidence at
+suite. IDF 6.1 and Linux sanitizer checks now have remote PASS evidence at
 `ff26de9592d9cfbd5565f62e25e126cf44d06d90`; see the setup guide. Local reproduction
-of the IDF6.1 check needs an isolated audited SDK6.1.0 installation,
+of the IDF 6.1 check needs an isolated audited SDK6.1.0 installation,
 its matching Python environment and S2/S3 toolchains; the validation tool accepts
-`--idf-path` and `--idf-python`. Do not replace the working IDF5.5.5 environment
+`--idf-path` and `--idf-python`. Do not replace the working IDF 5.5.5 environment
 or install a second PlatformIO Core.
 
 The sanitizer check needs a supported Linux C++ compiler plus ASan/UBSan runtimes,

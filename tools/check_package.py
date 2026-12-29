@@ -244,7 +244,7 @@ def package_files(root):
     if not critical <= set(names):
         raise PackageError(f"missing required export inputs: {sorted(critical - set(names))}")
     forbidden = {"build", ".pio", ".git", ".cache", "__pycache__", "reference", "audit",
-                 "prompts", "test", "tools", "managed_components"}
+                 "contracts", "prompts", "test", "tools", "managed_components"}
     for name in names:
         if (forbidden.intersection(name.split("/")) or name.endswith(
                 (".pdf", ".bin", ".elf", ".log", ".lock", ".pyc", ".exe", ".dll",

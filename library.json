@@ -64,7 +64,7 @@
       "examples/esp_idf/basic/README.md"
     ],
     "exclude": [
-      "docs/reference/**", "docs/audit/**", "docs/prompts/**", "build/**", "test/**", "tools/**",
+      "docs/reference/**", "docs/contracts/**", "docs/audit/**", "docs/prompts/**", "build/**", "test/**", "tools/**",
       "**/.git/**", "**/.pio/**", "**/__pycache__/**", "**/.cache/**",
       "**/sdkconfig", "**/sdkconfig.old", "**/dependencies.lock", "**/managed_components/**",
       "**/*.bin", "**/*.elf", "**/*.log", "**/*.pyc", "**/*.pdf"

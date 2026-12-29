@@ -1,15 +1,10 @@
 # Register access and encoding contract
 
-Specified in prompt 3 on 2026-10-23; implementation and guides rechecked in
-prompt 35 on 2026-10-29.
-TUSB320LAI remains the primary target; physical qualification is separate.
-Prompt 9 now implements its private access allowlist and identity comparisons;
-prompt 10 implements pure codecs/composition. Prompts 11–16 implement owner
-procedures; prompt 17 adds safe raw enforcement. Read the
-[variant matrix](variant-matrix.md) for identity acceptance, board prerequisites
-and unresolved gates, and [register vectors](register-vectors.md) for independent
-expected bytes. The [device guide](device-behavior.md) now specifies procedures,
-wait anchors and completion proof from prompt 4.
+TUSB320LAI is the primary target. The [variant matrix](variant-matrix.md)
+defines identity acceptance, board prerequisites and unresolved gates.
+The [register vectors](register-vectors.md) give independent expected bytes.
+The [device guide](device-behavior.md) covers procedures, wait anchors and
+completion proof.
 
 ## Implemented pure codec boundary
 
@@ -24,7 +19,7 @@ complete port interpretation, including detached NOT_APPLICABLE, is below.
 
 Private `TUSB32xCodecs` encodes typed candidates and compares persistent settings,
 including fieldwise TUSB322I DRP00/11 equivalence. Encoding a readable field does
-not authorize writing it. The one `composeWrite` selects whole named fields,
+not authorize writing it. `composeWrite` selects whole named fields,
 preserves actual unrequested controls and rejects missing/invalid actual fields
 even when the request would overwrite them. Explicit ACK/reset intents ignore
 staged desired values and use the safe observed/trusted applied image. They may
@@ -33,19 +28,17 @@ operate while overall configuration is UNKNOWN; they do not erase older effects.
 Ordinary settings cannot change mode. Base mode composition requires the detached
 precheck; extended stages require distinct successful disable/mode steps and
 the applicable wait proof. Recovery requires base-only stable-VDD qualification,
-internal-zero precheck, and preceding disable/wait proof before its literal00.
-These are supplied owner proofs, never a second operation engine or permission
-for a public raw setter. Ordinary45 also requires known internal03=00: this is
-the documented L/A default and conservative B policy. Preservation arithmetic
-for a nonzero internal image is not qualification to write it.
+internal-zero precheck and preceding disable/wait proof before its literal
+`00`. The owner supplies those prerequisites. An ordinary `0x45` write
+also requires `0x45[1:0] == 0`. This is the documented L/A default and a
+conservative library policy for B.
 
-An observed reset command bit1 rejects qualified composition; `DE -> 56` tests
-field arithmetic separately, while settled `D6 -> 56` is a permitted debounce
-composition. Ordinary writes emit no IRQ/reset bits. The registered protocol
+When the observed reset bit `0x0A[3]` is set, the composer rejects a write to
+that register. `DE -> 56` illustrates field arithmetic only. With settled reset evidence, `D6 -> 56` is a permitted
+debounce change. Ordinary writes emit no IRQ/reset bits. The registered protocol
 suite checks literal bytes and manual `[register,value]` callback frames; it
-executes no mode, reset, recovery, wait or IRQ job. TUSB322I08/09 writes and real
-non-reset changes to DRP remain gated; equivalent existing DRP00 is preserved
-during unrelated updates. No fault-clear API is introduced.
+executes no mode, reset, recovery, wait or IRQ job. TUSB322I writes to 08 and 09 and direct changes back to DRP remain
+gated. Equivalent DRP code 00 is preserved during unrelated updates.
 
 ## Sources and notation
 
@@ -59,7 +52,7 @@ numbers are printed PDF pages. B and L/A do not include V unless stated.
 | A | TUSB320LAI, TUSB320HAI | SLLSEQ8D, May 2017, §7.5 Tables 6–12, Figures 4–9 pp16–20 |
 | V | TUSB322I | SLLSEO5D, March 2021, §6.6 Tables 6-6–6-11, Figures 6-2–6-6 pp17–20 |
 
-These exact files and original terms are in [source provenance](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/reference/source/provenance.json).
+These exact files and original terms are in [source provenance](https://github.com/janhavelka/TUSB32x/blob/main/docs/reference/source/provenance.json).
 The register tables were visually inspected, not inferred from public code.
 **TI facts** are the field definitions below. **Library policy** selects access
 restrictions, byte composition and validity handling. **Unresolved** identifies
@@ -91,7 +84,7 @@ All runtime identity, trust and lifetime prerequisites still apply.
 All other offsets are outside the allowlist. Never scan a hole or probe base A0
 or V45. Identity and revision are never writable, even with their existing value.
 TUSB321/TUSB321AI are not I2C targets. Addresses remain seven-bit: B 60/61,
-L/A/V 47/67; register45 is not an additional target address.
+L/A/V 47/67; register 45 is not an additional target address.
 
 The map permits reads within contiguous 00..0A, or a single present 45/A0.
 A private range read must have nonzero length, fit wholly inside one permitted
@@ -128,7 +121,7 @@ write permission. Common signatures never identify enable polarity or exact BOM.
 
 | Group | Register | Documented default mask | Value under mask | Source and limit |
 | --- | --- | --- | --- | --- |
-| B | 08 | FE | 00 | B p17 names advertisement/detection/accessory defaults; no bit0 default |
+| B | 08 | FE | 00 | B p17 names advertisement/detection/accessory defaults; no bit 0 default |
 | B | 09 | E6 | 20 | B p18 names attachment/direction/duty defaults; no IRQ or reserved default |
 | B | 0A | F0 | 00 | B p19 names debounce/mode defaults; no reset-command or reserved default |
 | B | 45 | 04 | 00 | B p19 names normal Rd/Rp default; no numeric internal/reserved defaults |
@@ -145,7 +138,7 @@ never from these defaults or zero-initialized buffers.
 The tables do not establish that I2C software reset restores every register to
 its listed reset value. Reset may affect detected current, active cable,
 accessory, attachment and direction. V additionally returns to DRP (V §6.3.2 p9).
-Direction default1 does not prove an attached CC2 cable. The implemented reset
+Direction default 1 does not prove an attached CC2 cable. The implemented reset
 and recovery operations follow the [device procedures](device-behavior.md);
 PORT sampling itself remains a silicon behavior requiring board qualification.
 
@@ -167,7 +160,7 @@ The masks partition each byte. `Protected RW` is not user configuration.
 
 All bits in identity and present A0 are R. Their read-only mask is FF, with no
 write effect. V09's known RW/W1C masks are field facts, not permission to write
-the byte: every transfer would also write unresolved bit3. V08's C0 is readable
+the byte: every transfer would also write unresolved bit 3. V08's C0 is readable
 advertisement with conflicting R/RW claims, not a usable write mask.
 
 Reserved R bits are retained in raw observations but emitted as zero in composed
@@ -195,16 +188,16 @@ none of these comparison masks grants write access or proves reset completion.
 
 ## Explicit field encodings
 
-Semantic names follow [ENGINEERING_BASELINE](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/prompts/ENGINEERING_BASELINE.md).
+Semantic names follow [ENGINEERING_BASELINE](https://github.com/janhavelka/TUSB32x/blob/main/docs/contracts/ENGINEERING_BASELINE.md).
 Enum ordinals do not encode registers. The shifted values below are field
 contributions, not stand-alone safe write bytes.
 
 | Register/field | Mask; shift | Semantic → unshifted code → shifted contribution | Variants and source |
 | --- | --- | --- | --- |
-| 08 advertisement | C0; 6 | SourceCurrent DEFAULT→0→00, MA_1500→1→40, MA_3000→2→80; code3/C0 reserved | All readable; B p17, L/A Table 8 p17, V Table 6-8 p17; V writes gated |
+| 08 advertisement | C0; 6 | SourceCurrent DEFAULT→0→00, MA_1500→1→40, MA_3000→2→80; code 3/C0 reserved | All readable; B p17, L/A Table 8 p17, V Table 6-8 p17; V writes gated |
 | 08 detected current | 30; 4 | DetectedCurrent DEFAULT→0→00, MA_1500→1→10, CHARGE_THROUGH_500_MA→2→20, MA_3000→3→30 | All; B p17, L/A Table 8 p17, V Table 6-8 p18 |
-| 08 accessory | 0E; 1 | NONE→0→00; codes1/2/3→02/04/06 reserved; AUDIO→4→08; CHARGE_THROUGH→5→0A | All; same status sources. CHARGE_THROUGH specifically means audio charged-through accessory |
-| 08 debug accessory | 0E; 1 | B DEBUG→6→0C, code7/0E reserved; L/A/V DEBUG_LOCAL_DFP→6→0C, DEBUG_LOCAL_UFP→7→0E | B p17, L/A Table 8 p17, V Table 6-8 p18; local, not peer, port type |
+| 08 accessory | 0E; 1 | NONE→0→00; codes 1/2/3→02/04/06 reserved; AUDIO→4→08; CHARGE_THROUGH→5→0A | All; same status sources. CHARGE_THROUGH specifically means audio charged-through accessory |
+| 08 debug accessory | 0E; 1 | B DEBUG→6→0C, code 7/0E reserved; L/A/V DEBUG_LOCAL_DFP→6→0C, DEBUG_LOCAL_UFP→7→0E | B p17, L/A Table 8 p17, V Table 6-8 p18; local, not peer, port type |
 | 08 active cable | 01; 0 | false→0→00, true→1→01 | All; same status sources; applicability still required |
 | 09 attachment | C0; 6 | DETACHED→0→00, LOCAL_SOURCE→1→40, LOCAL_SINK→2→80, ACCESSORY→3→C0 | B p18, L/A Table 9 p18, V Table 6-9 p18 |
 | 09 direction | 20; 5 | CC1→0→00, CC2→1→20 | Same sources; raw chip inputs, not board connector labels |
@@ -217,7 +210,7 @@ contributions, not stand-alone safe write bytes.
 | 0A mode, B/L/A | 30; 4 | FOLLOW_PORT_PIN→0→00, UFP→1→10, DFP→2→20, DRP→3→30 | B p19, L/A Table 10 p19; UFP starts unattached.SNK, DFP unattached.SRC, DRP unattached.SNK |
 | 0A mode, V | 30; 4 | DRP decodes from0/3→00/30; UFP→1→10, DFP→2→20; FOLLOW_PORT_PIN unavailable | V Table 6-10 p20; both DRP codes start unattached.SNK; no PORT pin |
 | 0A reset | 08; 3 | Ordinary write→0→00; explicit reset command→1→08 | B p19, L/A Table 10 p19, V Table 6-10 p20; hardware self-clears |
-| 0A preference | 06; 1 | NORMAL→0→00, TRY_SNK→1→02, code2/04 reserved, TRY_SRC→3→06 | L/A Table 10 p19, V Table 6-10 p20; B has no field |
+| 0A preference | 06; 1 | NORMAL→0→00, TRY_SNK→1→02, code 2/04 reserved, TRY_SRC→3→06 | L/A Table 10 p19, V Table 6-10 p20; B has no field |
 | 0A disable termination | 01; 0 | false→0→00, true→1→01 | L/A Table 10 p19, V Table 6-10 p20; disables CC termination and holds state machine disabled; B absent |
 | 45 disable Rd/Rp | 04; 2 | false→0→00, true→1→04 | B p19, L/A Table 11 p20; separate from disableTerm; V absent |
 
@@ -238,7 +231,7 @@ its shared code. Charge-through current is distinct from ordinary USB default;
 default is not unconditional 500/900 mA permission. An active-cable flag does not
 measure VCONN. CC1/CC2 remain chip pin names; board mapping stays external.
 
-### Complete port interpretation (implemented prompt 15)
+### Complete port interpretation
 
 `detail::decodePort` reuses `decodeRegister` for field codes, then qualifies them
 with final attachment and the fixed bookend comparison. The following is the
@@ -248,19 +241,19 @@ has no validity flag; NOT_APPLICABLE is a valid interpretation, not usable power
 
 | Final attachment / accessory code | Local / peer role | Orientation | Detected current | Accessory / active-cable validity |
 | --- | --- | --- | --- | --- |
-| Detached | NOT_APPLICABLE / NOT_APPLICABLE | NOT_APPLICABLE | NOT_APPLICABLE | Accessory NOT_APPLICABLE only for code0, otherwise UNKNOWN; cable invalid |
-| Normal source | SOURCE / SINK | Final CC1/CC2 | NOT_APPLICABLE | Accessory NONE and cable valid only for code0; contradictory/reserved accessory UNKNOWN |
-| Normal sink | SINK / SOURCE | Final CC1/CC2 | Codes0/1/3 valid only with accessory0; charge-through code2 and contradictory accessory context UNKNOWN | Accessory NONE only for code0; cable invalid |
+| Detached | NOT_APPLICABLE / NOT_APPLICABLE | NOT_APPLICABLE | NOT_APPLICABLE | Accessory NOT_APPLICABLE only for code 0, otherwise UNKNOWN; cable invalid |
+| Normal source | SOURCE / SINK | Final CC1/CC2 | NOT_APPLICABLE | Accessory NONE and cable valid only for code 0; contradictory/reserved accessory UNKNOWN |
+| Normal sink | SINK / SOURCE | Final CC1/CC2 | Codes0/1/3 valid only with accessory 0; charge-through code 2 and contradictory accessory context UNKNOWN | Accessory NONE only for code 0; cable invalid |
 | Accessory audio4 | NOT_APPLICABLE / NOT_APPLICABLE | UNKNOWN | NOT_APPLICABLE | AUDIO valid; cable invalid |
-| Accessory charge-through5 | NOT_APPLICABLE / NOT_APPLICABLE | UNKNOWN | Only code2 gives CHARGE_THROUGH_500_MA; other codes UNKNOWN | CHARGE_THROUGH valid; cable invalid |
-| Accessory debug6 | NOT_APPLICABLE / NOT_APPLICABLE | UNKNOWN | NOT_APPLICABLE | B DEBUG; L/A/V DEBUG_LOCAL_DFP; cable invalid |
-| Accessory debug7 | NOT_APPLICABLE / NOT_APPLICABLE | UNKNOWN | UNKNOWN | B reserved/UNKNOWN; L/A/V DEBUG_LOCAL_UFP; cable invalid |
-| Accessory code0 or reserved1-3 | NOT_APPLICABLE / NOT_APPLICABLE | UNKNOWN | UNKNOWN | UNKNOWN; cable invalid |
+| Accessory charge-through5 | NOT_APPLICABLE / NOT_APPLICABLE | UNKNOWN | Only code 2 gives CHARGE_THROUGH_500_MA; other codes UNKNOWN | CHARGE_THROUGH valid; cable invalid |
+| Accessory debug 6 | NOT_APPLICABLE / NOT_APPLICABLE | UNKNOWN | NOT_APPLICABLE | B DEBUG; L/A/V DEBUG_LOCAL_DFP; cable invalid |
+| Accessory debug 7 | NOT_APPLICABLE / NOT_APPLICABLE | UNKNOWN | UNKNOWN | B reserved/UNKNOWN; L/A/V DEBUG_LOCAL_UFP; cable invalid |
+| Accessory code 0 or reserved 1-3 | NOT_APPLICABLE / NOT_APPLICABLE | UNKNOWN | UNKNOWN | UNKNOWN; cable invalid |
 
-All four final attachment codes and IRQ bit4 are independently valid. Local
-advertisement codes0/1/2 are valid independently of attachment; reserved3 keeps
-an invalid typed placeholder. `activeCable` retains raw08 bit0 even without its
-validity flag. Source-only cable applicability with accessory0 is conservative
+All four final attachment codes and IRQ bit 4 are independently valid. Local
+advertisement codes 0/1/2 are valid independently of attachment; reserved 3 keeps
+an invalid typed placeholder. `activeCable` retains raw08 bit 0 even without its
+validity flag. Source-only cable applicability with accessory 0 is conservative
 library policy; it does not add a reserved silicon code. Extended UFP-debug
 current is withheld as unresolved paired applicability, not declared inapplicable.
 Debug-local context remains in `Accessory`, not an inferred ordinary peer role.
@@ -282,12 +275,12 @@ are cached queries. Explicit `read`, `irq read` and `irq service` obtain a new
 port sample; service publishes it before its subsequent ACK/recheck steps.
 An unrelated successful raw read or reconciliation cannot clear port invalidation.
 
-Rechecked printed TI pages on 2026-10-26: B SLLSEN9F Table7-1 and section7.3.1.2 p11,
-Table7-7 pp17-18; L SLLSEP2D / A SLLSEQ8D Tables8-9 pp17-18 and accessory
-sections7.2.3.1-2 pp11-12; V SLLSEO5D Tables6-8/9 pp18-19, section6.3.4.2 p12 and
-section6.3.8 p13. B identifies active-cable detection in DFP context and waits for
+Rechecked printed TI pages on 2026-10-26: B SLLSEN9F Table 7-1 and section 7.3.1.2 p11,
+Table 7-7 pp17-18; L SLLSEP2D / A SLLSEQ8D Tables8-9 pp17-18 and accessory
+sections7.2.3.1-2 pp11-12; V SLLSEO5D Tables6-8/9 pp18-19, section 6.3.4.2 p12 and
+section 6.3.8 p13. B identifies active-cable detection in DFP context and waits for
 VBUS as well as CC before Attached.SNK. Both-CC accessory detection does not
-qualify connector orientation. V debug6/7 identifies local DFP/UFP, excludes
+qualify connector orientation. V debug 6/7 identifies local DFP/UFP, excludes
 charge-through debug support in DRP or UFP mode and has separate autonomous VCONN conditions.
 A raw cable flag cannot establish those conditions or prove powered VCONN.
 
@@ -302,7 +295,7 @@ extended wording; refresh never performs that reset or an IRQ acknowledgement.
 ### TUSB322I mode comparison
 
 Decode mode 00 and mode 11 to the same `PortMode::DRP`. The canonical standalone
-encoding of a newly requested DRP is code3, but that is not permission for the
+encoding of a newly requested DRP is code 3, but that is not permission for the
 unresolved non-reset return procedure. If mode is already semantically DRP,
 preserve its observed raw mode bits while changing an unrelated supported field.
 Compare every other applicable persistent field normally; ignore sampled status
@@ -336,25 +329,23 @@ cannot add a preparatory read within their one-callback bound.
    on L/A/V. Complete valid controls and the reset operation's prerequisites
    still apply. Merely clearing an observed command bit in arithmetic is not
    proof that an in-progress reset finished.
-5. Ordinary qualified 45 composition is `(actual45 & 03) | disableBit`. Preserve
-   protected bits without exposing them. Base recovery's literal 04/00 sequence
-   separately requires observed internal bits zero and qualified VDD readiness.
-   Prompt 4 selects a concrete ordinary-write gate too: known internal03=00.
-   L/A documents that default; B's zero prerequisite is conservative policy,
-   not a numeric default claim. Unknown/nonzero rejects CONFIGURATION_UNKNOWN
-   for a requested45 change, without blocking independent permitted fields.
+5. Only `0x45[2]` is a user setting. The composer rejects unknown or
+   nonzero internal bits `[1:0]` with `CONFIGURATION_UNKNOWN` before an
+   ordinary change to this register. The only possible output bytes are
+   `04` (disabled) and `00` (enabled). Base recovery uses those same bytes
+   with separate VDD, ordering and wait prerequisites.
 6. A raw requested byte must already obey the legal image and preservation
    rules; reject attempts to set RO/reserved bits, change protected bits, or
    bypass procedure gates. Do not silently mask an invalid request into success.
    With its one-callback bound, raw writing cannot first fetch missing controls.
 
-Prompt 17 implements these raw boundaries in `TUSB32xDiagnostics.cpp`. A successful
+The [raw diagnostics](diagnostics.md) enforce these boundaries. A successful
 ordinary raw write, even with an unchanged byte, invalidates configuration before
 invocation and requires complete proof afterward. The managed semantic no-op rule
 above does not suppress explicitly requested raw traffic. Pure ACK preserves
-actual controls and profile/port trust. A contradictory protected45 read revokes
+actual controls and profile/port trust. A contradictory protected 45 read revokes
 that register's write permission independently of user-profile equality; both raw
-and typed writes require renewed full proof. See [diagnostics](diagnostics.md).
+and typed writes require renewed full proof.
 
 | Intent | Register contract | Procedure contract |
 | --- | --- | --- |
@@ -363,7 +354,7 @@ and typed writes require renewed full proof. See [diagnostics](diagnostics.md).
 | Change extended or V mode/termination | Separate disableTerm and mode fields; V return-to-DRP gate remains | Device guide transition sequence, final disable state and waits; no raw shortcut |
 | Change45 / recover base dead battery | Internal bits protected; V register absent | Device guide qualified termination/recovery procedures; no direct raw recovery |
 | Reset | Explicit command08, preserve permitted controls | Device guide timing, self-clear and effect proof; never automatic replay |
-| ACK / service | Explicit W1C with actual controls; V09 gate remains | Bounded observation/ACK/recheck and race/error rules in prompts 4/16 |
+| ACK / service | Explicit W1C with actual controls; V09 gate remains | Bounded observation, ACK and recheck follow the [device guide](device-behavior.md) |
 
 Transport errors preserve output and original error evidence. An attempted write
 may have affected hardware even if the callback fails; access/composition tables
@@ -379,12 +370,12 @@ introduced by these contracts.
 | V mode00/11 | Semantically equivalent DRP encodings, not proof of the V_RETURN_DRP procedure; unchanged proved08/09 controls do not block independent supported0A changes |
 | Base defaults missing complete reset bytes | Retain only the masked defaults above; fake devices must not use unknown zero bits as source-backed facts |
 | V accessory reset width typo | Field mask0E and width3 remain; full register reset and NONE default establish zero |
-| TI-hosted Linux reset mask08/value01 | Its actual regmap helper computes `(old & ~08) | (01 & 08)`, so no reset bit is set; keep the negative vector, do not copy the call |
+| TI-hosted Linux reset mask08/value01 | Its actual regmap helper computes `(old & ~08) \| (01 & 08)`, so no reset bit is set; keep the negative vector, do not copy the call |
 | Public raw IRQ echo / reserved Try.SRC04 | Echoing status is not safe composition; Try.SRC is06. Public code is evidence to audit, not the encoding oracle |
 
 Public file revisions/hashes/licenses remain in the
-[pinned manifest](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/reference/public-implementations.json) and
-[chip evidence](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/prompts/CHIP_EVIDENCE.md).
+[pinned manifest](https://github.com/janhavelka/TUSB32x/blob/main/docs/reference/public-implementations.json) and
+[chip evidence](https://github.com/janhavelka/TUSB32x/blob/main/docs/contracts/CHIP_EVIDENCE.md).
 Implemented codec masks carry TI revision/table/page citations, and the public
 decoder documents raw validity, error preservation and zero-I2C bounds.
 The independent [vectors](register-vectors.md) map to current codec, transport,

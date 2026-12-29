@@ -51,17 +51,16 @@ metadata fixture also uses Git in isolated temporary repositories; the mailbox
 concurrency fixture links the host thread library. These are tests-ON dependencies.
 Windows additionally registers tusb32x_pio_launcher; its temporary CMD fixtures
 need no Core installation. Run them directly with `python tools/test_pio_launcher.py -v`.
-See [native checks](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/test/README.md) in a source checkout.
+See [native checks](https://github.com/janhavelka/TUSB32x/blob/main/test/README.md) in a source checkout.
 
 If `idf_component_register` exists, CMake registers the same explicit sources and
 public include/C++17 requirements as a native IDF component. Otherwise it creates
 the ordinary host target TUSB32x. The manifest's `idf >=5.3.0` is a dependency
-admission floor adopted from current TMP1x2/24Cxx and checked against the
+admission floor for the portable component. See the
 [official IDF 5.3.2 C++ guide](https://github.com/espressif/esp-idf/blob/v5.3.2/docs/en/api-guides/cplusplus.rst)
 and [component registration](https://github.com/espressif/esp-idf/blob/v5.3.2/tools/cmake/component.cmake).
 The [native adapter](idf-transport.md) has a narrower exact-version audit boundary:
 IDF 5.5.5 and 6.1.0 (release tag v6.1) are the declared CI rows on S2/S3.
-The verified checkpoint links both SDK rows; earlier links retain their original revisions.
 The admission floor does not qualify other SDK versions. No Arduino, driver peripheral,
 RTOS or consumer-product dependency is required by this component.
 
@@ -76,8 +75,7 @@ scripts\pio.cmd pkg pack . --output build/TUSB32x.tar.gz
 The launcher invokes `%USERPROFILE%\.platformio\penv\Scripts\pio.exe`, passes
 arguments and returns its exit code, including when the caller's environment
 defines an ERRORLEVEL variable. A missing executable reports its exact path
-and exits 1. It installs nothing. Managed Core 6.1.19 matches current peer workflow
-pins. The real host consumer uses `platformio/native@1.2.1`, whose
+and exits 1. It installs nothing. CI pins PlatformIO Core 6.1.19. The real host consumer uses `platformio/native@1.2.1`, whose
 [official manifest](https://github.com/platformio/platform-native/blob/v1.2.1/platform.json)
 requires Core 6. Native uses the application's installed host toolchain, as the
 [PlatformIO guide](https://docs.platformio.org/en/latest/platforms/native.html)
@@ -101,7 +99,7 @@ The PlatformIO export list contains public headers, five real C++ sources and th
 private protocol/codec/time headers, common CLI/owner/mailbox code, the Arduino
 adapter and two applications, the native IDF adapter/application, CMake, manifests, license,
 selected guides and the real host consumer. The root PlatformIO configuration and its two required
-example build scripts and native incremental-identity script are shipped. Reference/vendor artifacts, prompts, audits,
+example identity scripts are shipped. Reference files, engineering contracts,
 progress/validation machinery, tests, other maintainer scripts and generated
 build output are excluded from ordinary archives. Maintainer commands
 require the source checkout. Links to repository-only evidence use source-host
@@ -174,28 +172,17 @@ Arduino builds use the four root environments. Native builds use the archived
 see its [commands](../examples/esp_idf/basic/README.md). Firmware identity remains
 example-only: an extracted tree reports unknown Git/tree instead of borrowing
 an enclosing repository. See repository-only
-[validation evidence](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/validation.md)
+[validation evidence](https://github.com/janhavelka/TUSB32x/blob/main/docs/validation.md)
 for actual hashes, tools, paths, commands and linked images. Firmware links do
 not establish USB console input/output, I2C framing or electrical Type-C behavior.
 
-| Checked package use | Tool/SDK row | Evidence boundary |
-| --- | --- | --- |
-| Plain add_subdirectory consumer | CMake 4.0.1, Ninja 1.12.1, GNU 15.1.0 | Renamed extraction compiles, links and runs without maintainer tools |
-| Arduino basic and two-device examples, S2/S3 | Managed Core 6.1.19; pioarduino 55.03.311; Arduino 3.3.11; IDF 5.5.5 | Four extracted image links; hardware NOT RUN |
-| Native CLI, S2/S3 | ESP-IDF 5.5.5; Xtensa GCC 14.2.0 esp-14.2.0_20260121 | Two genuine extracted image links; no Arduino; hardware NOT RUN |
-
-Those rows retain their actual earlier evidence. The declared checkpoint below
-has its own exact commit and result boundary; manifest admission floors and
-framework names do not qualify untested versions.
-
 ## Declared CI matrix
 
-The source-checkout [workflow](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/.github/workflows/ci.yml)
-defines the prompt 34 checkpoint. The completed audit's [run 40782369910](https://github.com/janhavelka/TUSB32x/actions/runs/40782369910) passed **14/14 jobs**
-on `c50f8ddda8809425ede2161586466c95fa650ae6`: five host configurations,
-workflow/Python/docs/package checks and eight extracted firmware images. Physical
-qualification remains NOT RUN. Commands, artifact hashes and tested SHA are in the
-[validation record](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/validation.md).
+The source-checkout [workflow](https://github.com/janhavelka/TUSB32x/blob/main/.github/workflows/ci.yml)
+defines 14 jobs that check the workflow, build five host configurations,
+run the Python, documentation and package suites, and link eight firmware
+images. The [validation record](https://github.com/janhavelka/TUSB32x/blob/main/docs/validation.md)
+identifies tested revisions. Physical qualification remains separate.
 
 | Job | Declared rows and ownership |
 | --- | --- |
@@ -205,15 +192,13 @@ qualification remains NOT RUN. Commands, artifact hashes and tested SHA are in t
 | Documentation | Actual Doxygen and documentation negative fixtures once in Release |
 | Package | Registered package checks once in Release, then one identified PlatformIO archive and clean standalone consumer |
 | Arduino | Four extracted images: basic CLI and owner-service examples, each on S2/S3; PlatformIO 6.1.19, pioarduino 55.03.311, Arduino 3.3.11 and bundled IDF 5.5.5 |
-| Native IDF | Four extracted genuine native CLI images: oldest audited SDK 5.5.5 and current stable v6.1 (SDK 6.1.0), each on S2/S3; independent absolute build/SDKCONFIG paths and no Arduino component |
+| Native IDF | Four extracted genuine native CLI images: audited SDK 5.5.5 and v6.1 (SDK 6.1.0), each on S2/S3; independent absolute build/SDKCONFIG paths and no Arduino component |
 
 Firmware jobs download the same identified archive, verify its hash and consume
 validated extractions. Their links satisfy the matching firmware/distribution
 gate; CI does not repeat that matrix from the source checkout. Source builds in
-the Arduino/native application guides remain diagnostic paths. That tested
-archive had 76 files; the current 77-file allowlist adds the owner guide.
-CI/checker machinery remains checkout-only. Later guide edits use local checks
-and do not inherit that exact-SHA remote result.
+the Arduino/native application guides remain diagnostic paths. CI and validation tools remain
+checkout-only. Each remote result applies only to its tested revision.
 
 All jobs have finite timeouts. Logs, JUnit/partial reports, Doxygen evidence,
 archive/consumer provenance and useful firmware identity/ELF/map outputs have
@@ -232,15 +217,14 @@ does not open a hardware port, flash, publish or control board power.
 | IDF 5.5.5 container | `espressif/idf:v5.5.5@sha256:a9231d0697ab8f7517cc072e93b7c83e04907bfbfba80b6440d7dbbf90665cf2` |
 | IDF 6.1 container | `espressif/idf:v6.1@sha256:81893c71bb5e570088901f21def8684c25cd2a9020281bd01b843a7655edb18c` |
 
-The source-checkout [pin audit](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/audit/execution-34-pins.md)
+The source-checkout [pin audit](https://github.com/janhavelka/TUSB32x/blob/main/docs/reference/ci-pins.md)
 records official URLs, action release SHAs, SDK source commits and image digests.
-The [workflow checker](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/tools/check_ci.py)
+The [workflow checker](https://github.com/janhavelka/TUSB32x/blob/main/tools/check_ci.py)
 requires `python -m pip install PyYAML==6.0.3`, then
 `python tools/check_ci.py` from a source checkout. Its rejected-workflow fixtures
 are integrated into the registered `validate_runner` suite; suite ownership stays
 with the existing validator rather than a second discovery path.
 
-THYMOS Solution s.r.o. and maintainer Jan Havelka follow current sibling manifests
-and MIT terms. CODEOWNERS uses the evidenced @janhavelka account from the current
-repository origin and peer ownership file. Vendor artifacts retain their
+Maintainer and license metadata are in [library.json](../library.json) and
+[LICENSE](../LICENSE). Vendor artifacts retain their
 separate original terms and are neither relicensed nor compiled/packaged as core.

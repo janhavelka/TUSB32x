@@ -2,8 +2,8 @@
 
 Start with the [project overview and compiling example](../README.md), then read
 the owner guide for application flow. These guides describe implemented behavior
-and its limits. The initial implementation is complete; physical board and timing
-qualification remain NOT RUN, and TUSB322I support remains partial.
+and its limits. TUSB322I support is partial. Physical board and
+timing qualification remain NOT RUN.
 
 ## API and ownership
 
@@ -40,32 +40,21 @@ qualification remain NOT RUN, and TUSB322I support remains partial.
 | [HIL runner](hil-runner.md) | Readonly/soak and seven explicit fixture plans, identities, deadlines, artifacts, verdicts and conditional cleanup |
 | [Development and packages](development.md) | Stable version truth, sync/check/bump/set, supported tools and clean archive consumption |
 
-For software checks without a board, start with the source-checkout
-[validation setup](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/software-validation-setup.md).
-The source checkout also maintains [test commands and registration](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/test/README.md),
-[seeded fuzz and fault-injection checks](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/fuzz-testing.md),
-[protocol conformance](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/protocol-conformance.md),
-[final core and integration review](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/final-audit.md),
-[validation history](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/validation.md)
-and [contribution/release instructions](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/CONTRIBUTING.md).
-These files are repository-only, so packaged guides link to their source paths.
+## Source checkout
 
-Before designing a board, use the source-checkout
-[board design checklist](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/board-design-checklist.md),
-[staged bring-up plan](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/bring-up-plan.md)
-and [prepared TI clarification questions](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/ti-clarification.md).
-These worksheets record undecided hardware choices and do not qualify a circuit.
+The following guides live in the repository. Their checks, references and
+engineering notes are excluded from the library archive.
 
-The [recorded CI checkpoint](https://github.com/janhavelka/TUSB32x/actions/runs/40782369910)
-passed 14 jobs at `c50f8ddda8809425ede2161586466c95fa650ae6`. It applies only to
-that commit and establishes no physical qualification. The newer
-[remote check](https://github.com/janhavelka/TUSB32x/actions/runs/40864851161)
-passed all 14 jobs at `ff26de9592d9cfbd5565f62e25e126cf44d06d90`, including
-Linux sanitizers and IDF 6.1 S2/S3 builds. Local tool installation is optional;
-the recorded remote checks close those software evidence gaps.
-
-Current contributors use [AGENTS.md](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/AGENTS.md)
-and the [engineering contracts](https://github.com/janhavelka/TUSB32x/tree/promptset/tusb32x-implementation-20261023/docs/prompts).
-The [completed implementation prompts](https://github.com/janhavelka/TUSB32x/tree/promptset/tusb32x-implementation-20261023/docs/archive/prompts)
-and [dated audit sources](https://github.com/janhavelka/TUSB32x/tree/promptset/tusb32x-implementation-20261023/docs/audit)
-are source-only history, not alternate user instructions or hardware evidence.
+- **Build and verify** with the [test inventory](https://github.com/janhavelka/TUSB32x/blob/main/test/README.md),
+  [validation commands and results](https://github.com/janhavelka/TUSB32x/blob/main/docs/validation.md)
+  and [optional SDK and sanitizer setup](https://github.com/janhavelka/TUSB32x/blob/main/docs/software-validation-setup.md).
+- **Review coverage** in [protocol conformance](https://github.com/janhavelka/TUSB32x/blob/main/docs/protocol-conformance.md),
+  [owner portability](https://github.com/janhavelka/TUSB32x/blob/main/docs/owner-portability.md)
+  and [fuzz testing and fault injection](https://github.com/janhavelka/TUSB32x/blob/main/docs/fuzz-testing.md).
+- **Prepare hardware** with the [board design checklist](https://github.com/janhavelka/TUSB32x/blob/main/docs/board-design-checklist.md),
+  [bring-up plan](https://github.com/janhavelka/TUSB32x/blob/main/docs/bring-up-plan.md)
+  and [open TI questions](https://github.com/janhavelka/TUSB32x/blob/main/docs/ti-clarification.md).
+- **Maintain the library** using the [contribution guide](https://github.com/janhavelka/TUSB32x/blob/main/CONTRIBUTING.md),
+  [engineering contracts](https://github.com/janhavelka/TUSB32x/blob/main/docs/contracts/README.md),
+  [design decisions](https://github.com/janhavelka/TUSB32x/blob/main/docs/design-decisions.md)
+  and [technical sources](https://github.com/janhavelka/TUSB32x/blob/main/docs/reference/README.md).

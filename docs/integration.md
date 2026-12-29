@@ -20,15 +20,10 @@ observations. Neither consumer adds a scheduler or platform dependency to core.
 | Diagnostics | TransportStats, DriverDiagnostics and snapshots | Required-device, stale and retry policy |
 | Power/reset event | Local invalidation and explicit later operation | Supply sequencing and USB policy |
 
-This mapping uses names from an inspected owner as evidence, not required types.
-FieldCore-node's `include/TunnelMonitor/i2c/I2cTask.h`, `I2cOwnerTransport.h`,
-`I2cDeviceBinding.h`, `I2cLifetime.h`, `include/TunnelMonitor/contracts/Time.h`
-and `src/i2c/I2cTask.cpp` show externally serialized service turns, routed work,
-binding lifetimes and monotonic deadlines. They are not include paths, lib_deps
-or copied product policy. Current revisions and two generic peer comparisons
-are recorded in the source-checkout audit/progress reports. No FieldCore wrapper,
-product queue, inheritance hierarchy, singleton or required-device policy is
-part of TUSB32x.
+The names in the first column illustrate one way to organize an external
+owner. FieldCore-node uses this pattern, but applications can provide the
+same serialization, scheduling, lifetime and time guarantees with ordinary
+C++ types. The library requires no external project headers or queue.
 
 ## Admit, advance and deliver
 

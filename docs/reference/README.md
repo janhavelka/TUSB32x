@@ -1,9 +1,8 @@
 # Reference sources
 
-Official reference documents retrieved on **2026-10-23** for TUSB32x library
-planning. These files are research evidence, not library source or proof of
-hardware behavior. Texas Instruments retains its original rights and notices;
-the project's planned MIT license does not relicense these PDFs.
+The TI documents archived on 2026-10-23 retain their original notices
+and terms. The project's MIT license covers project code. These PDFs,
+source comparisons and SDK notes stay outside production builds and packages.
 
 [source/provenance.json](source/provenance.json) records the official URL,
 document/revision date, retrieval timestamp, byte count and SHA-256 of each exact
@@ -21,22 +20,10 @@ PDFs/reference payloads from normal library packages and compilation.
 | [Application issues SLAAE24](source/TI-TUSB32x-Application-Issues-SLAAE24.pdf) | [TI application note](https://www.ti.com/lit/an/slaae24/slaae24.pdf) | Family distinctions, startup/power and interrupt guidance |
 | [Selection guide SDAA284](source/TI-CC-Selection-Guide-SDAA284.pdf) | [TI selection guide](https://www.ti.com/lit/pdf/sdaa284) | Current portfolio context and comparison |
 
-Read the [technical audit](../audit/ti-family.md) for source locations, uncertainty
-and conflicts. Exact device pin/electrical/register tables take precedence over
-general portfolio tables; retain and explain conflicting wording. Recheck official
-documentation/errata during implementation instead of assuming this snapshot is
-permanently current.
-
-## Prompt 2 current-source review
-
-Checked 2026-10-23. All seven existing PDFs matched their manifest byte counts
-and SHA-256, and fresh downloads from their official URLs were byte-identical.
-Added the separate TUSB321AI SLLSER2A May 2017 datasheet (855642 bytes), without
-replacing any prior revision. All eight entries now retain a per-file rights/
-terms description and source-verification UTC timestamp. The original PDF
-notices remain intact; the concise manifest description does not replace them.
-No reference is an input to production compilation. Ordinary packages must
-exclude the payload; executable package enforcement is due in prompts 8/32.
+See [the source map](ti-family.md), [additional evidence](additional-ti-evidence.md)
+and [device matrix](../variant-matrix.md). Exact part tables govern conflicts
+with general selection guides. Check current sources before changing device
+support. The following page observations are dated 2026-10-23.
 
 | Official product/documentation page checked | Current linked source or material observation |
 | --- | --- |
@@ -52,7 +39,7 @@ no separate relevant silicon errata. This is not an exhaustive absence claim.
 Product pages, summaries and support replies supplement exact datasheets; their
 dates do not prove a newer register contract. Recheck them before dependent work.
 The [variant matrix](../variant-matrix.md) records exact facts and unresolved
-claims; [feature coverage](../feature-coverage.md) maps them to later checks.
+claims; [feature coverage](../feature-coverage.md) maps them to the implementation and checks.
 
 ## Public implementation provenance
 
@@ -66,11 +53,16 @@ Actual source files were inspected through the GitHub connector, then raw bytes
 were downloaded outside the repository and checked against the recorded blob
 IDs. The manifest archives metadata only; it does not vendor, execute, relicense
 or physically qualify these implementations. Supplemental source and license
-links remain in the audit reports; they are not all entries in this manifest.
+links remain in the source comparisons; they are not all entries in this manifest.
 
-Read the [TI-hosted source audit](../audit/ti-public-implementations.md),
-[community audit](../audit/community-public-implementations.md) and
-[additional TI evidence](../audit/additional-ti-evidence.md) for observations,
-confirmed code defects, document conflicts and search limitations. The
-[shared chip evidence](../prompts/CHIP_EVIDENCE.md) makes these findings usable
-by the numbered prompts while requiring exact-source verification and correction.
+Read the [TI-hosted Linux review](ti-public-implementations.md),
+[community review](community-public-implementations.md) and
+[chip evidence contract](../contracts/CHIP_EVIDENCE.md) before relying on
+an implementation observation.
+
+## Tools and frameworks
+
+The [CI pins](ci-pins.md) identify the selected actions, SDK images and
+build tools. The [native SDK review](idf-sdk.md) covers the adapter's
+blocking paths, buffer lifetimes and compiler evidence. See
+[validation](../validation.md) for what actually ran.

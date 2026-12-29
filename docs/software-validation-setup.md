@@ -5,18 +5,9 @@ environment builds the native ESP32-S2/S3 firmware, while a Linux host environme
 runs the C++ tests with AddressSanitizer and UndefinedBehaviorSanitizer. Neither
 requires a connected board. Installing one does not supply the other.
 
-This is an optional setup recipe, reviewed on 2026-10-29. Its installation and
-test commands have **NOT RUN** as part of this documentation change. Existing
-PASS results and their exact source revisions remain in [validation](validation.md).
-
-There is no need to install these tools on a working Windows setup just to close
-the current evidence gaps. The existing
-[GitHub Actions run](https://github.com/janhavelka/TUSB32x/actions/runs/40864851161)
-passed Linux ASan/UBSan and IDF 6.1 S2/S3 checks at
-`ff26de9592d9cfbd5565f62e25e126cf44d06d90`. It used remote machines and did not
-change local Arduino, PlatformIO, SDK, Python or PATH settings. The instructions
-below are optional for users who want to reproduce the checks locally. Check for
-a completed run on the intended commit before starting another remote build.
+Both setups are optional for ordinary library use. See
+[validation](validation.md) for actual checks and tested revisions. A remote
+result describes only the revision and environment tested there.
 
 ## SDK files, tools and Python environments
 
@@ -37,13 +28,12 @@ script selects them for the current terminal. Espressif documents separate tool
 versions, Python environments and dependency checks in
 [IDF tools](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/tools/idf-tools.html).
 
-Keep the working managed ESP-IDF 5.5.5 installation and its Python environment.
+Keep an existing ESP-IDF 5.5.5 installation and its Python environment separate.
 For native 6.1 builds, install that exact SDK separately using the official
 [ESP-IDF v6.1 setup instructions](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32/get-started/index.html),
 selecting S2/S3 tools. Use its own SDK directory and Python environment, and open
 a separate SDK terminal when switching versions. This repository audits 5.5.5
-and 6.1.0 (tag `v6.1`); another release needs separate review. A prior missing
-local 6.1 installation is not a claim that Espressif does not provide it.
+and 6.1.0 (tag `v6.1`). Another release needs separate review.
 
 After activating the selected SDK in PowerShell, inspect it before building:
 
@@ -94,11 +84,8 @@ host tests, firmware links and board qualification as distinct evidence.
 ## Optional Linux host on Windows with WSL 2
 
 WSL runs a Linux environment alongside Windows. Ubuntu 24.04 matches the Linux
-distribution selected by the checked-in CI workflow. These commands are intended
-for the user to run; the documentation change does not install WSL or restart
-Windows. Microsoft's current command-based setup requires Windows 11 or Windows
-10 version 2004/build 19041 or later.
-[Microsoft WSL installation](https://learn.microsoft.com/en-us/windows/wsl/install)
+distribution selected by the checked-in CI workflow. See the [Microsoft WSL installation guide](https://learn.microsoft.com/en-us/windows/wsl/install)
+for Windows version and installation requirements.
 
 First inspect existing installations in PowerShell:
 
@@ -152,7 +139,7 @@ Do not reuse Windows virtual environments or CMake build directories under
 
 ```bash
 mkdir -p ~/src
-git clone --branch promptset/tusb32x-implementation-20261023 https://github.com/janhavelka/TUSB32x.git ~/src/TUSB32x
+git clone --branch main https://github.com/janhavelka/TUSB32x.git ~/src/TUSB32x
 cd ~/src/TUSB32x
 git rev-parse HEAD
 git status --short
@@ -217,5 +204,4 @@ a failed build must be resolved before recording a sanitizer PASS.
 
 Retain the tested Git revision, dirty state, tool versions, report and logs with
 the result. This command does not run every validation group, install ESP-IDF,
-build firmware, dispatch CI, open a serial port or flash hardware. WSL setup and
-the sanitizer result remain **NOT RUN** until these steps actually execute.
+build firmware, dispatch CI, open a serial port or flash hardware.

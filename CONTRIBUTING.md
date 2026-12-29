@@ -1,9 +1,8 @@
 # Contributing
 
-Read [AGENTS.md](AGENTS.md) and the relevant [engineering contracts](docs/prompts/README.md)
-before work. The original [implementation prompts](docs/archive/prompts/README.md)
-are completed history. Use the [engineering baseline](docs/prompts/ENGINEERING_BASELINE.md)
-for public names and [maintainability rules](docs/prompts/MAINTAINABILITY.md) for
+Read [AGENTS.md](AGENTS.md) and the relevant [engineering contracts](docs/contracts/README.md)
+before work. Use the [engineering baseline](docs/contracts/ENGINEERING_BASELINE.md)
+for public names and [maintainability rules](docs/contracts/MAINTAINABILITY.md) for
 code and documentation. Sibling projects are read-only references.
 
 The [README](README.md) describes current support and the
@@ -24,7 +23,7 @@ Inspect status, staged changes and upstream before editing; preserve concurrent
 work. Routine commits and pushes are authorized. Fetch, integrate safely, push,
 then fetch again and verify equal local/upstream commits with zero ahead/behind.
 Do not rewrite shared history. For delegated work, follow
-[AGENT_WORKFLOW](docs/prompts/AGENT_WORKFLOW.md): assign separate write scopes and
+[AGENT_WORKFLOW](docs/contracts/AGENT_WORKFLOW.md): assign separate write scopes and
 leave integration and Git to the lead.
 
 ## Local checks
@@ -130,11 +129,9 @@ install/export interface is claimed.
 
 The [declared matrix](docs/development.md#declared-ci-matrix) records five Linux
 host configurations, separate Python/docs/package ownership and eight extracted
-Arduino/native-IDF image links. The recorded CI checkpoint passed 14 jobs at
-`c50f8ddda8809425ede2161586466c95fa650ae6`,
-[run 40782369910](https://github.com/janhavelka/TUSB32x/actions/runs/40782369910).
-That result applies only to the recorded commit. Follow the current CI policy
-in [AGENTS.md](AGENTS.md) and preserve hooks and merge/release protections.
+Arduino/native-IDF image links. Use [CI runs](https://github.com/janhavelka/TUSB32x/actions/workflows/ci.yml)
+to check the exact revision under review. Follow the CI policy in
+[AGENTS.md](AGENTS.md) and preserve hooks and merge protections.
 
 Before editing CI run `python tools/check_ci.py`; it requires the pinned
 source-checkout parser `PyYAML==6.0.3`. Its malformed-workflow fixtures already

@@ -2,15 +2,17 @@
 
 The [Python observation runner](hil-runner.md) reuses these schemas for strict
 marker/request/token correlation, bounded evidence and explicit local restoration.
-Its serial entry point implements finite readonly/soak and mapped-register
-observation plus explicit orientation/accessory/role-current/interrupt fixture plans.
+The serial entry point supports `readonly`, `soak` and seven explicit fixture
+suites. See the [fixture prerequisites](hardware-validation.md) before selecting
+`orientation`, `accessory`, `role-current`, `interrupt`, `reset-termination`,
+`fault` or `console`.
 The runner uses ordinary operations and separate physical attestations; there is
 no firmware fixture grammar or power control. It owns only admitted tokens
 from that run and never consumes another owner's retained result.
 Runner checks use the known schema fields; unknown extensions remain recorded.
 Fixture mutations require consistent actual/staged profile evidence, with one absolute
 deadline across selected suites. These checks add no firmware commands.
-Reset/fault/console runner plans use the same typed reset, original-part recovery,
+The reset, fault and console plans use the same typed reset, original-part recovery,
 invalidation and result APIs. Expected negative terminal codes are fixed before
 admission; reconnect/reboot establishes a new session before any later work.
 
@@ -19,9 +21,10 @@ The implemented CLI is example code in
 target/lifecycle edits, independent staging, managed operations and diagnostics.
 Local, cached, pure and admission handlers perform **zero I2C callbacks**. Only
 the explicit `reg`/`wreg` Sync routes can invoke one callback in a handler. `tick()`
-polls the existing core at most once per owner turn. Neither setup nor opening a console binds,
-initializes, resets, applies settings or acknowledges an interrupt. The application
-serializes access and must not separately poll the same driver in that CLI turn.
+polls the existing core at most once per owner turn. `Cli::setup()` performs
+no device work. The examples own their read-only startup sequence when
+board readiness is enabled. The application serializes access and must not
+separately poll the same driver in that CLI turn.
 
 `Cli` borrows a driver, transport configuration and platform hooks. Call `setup()`
 once, then feed input before `tick()` in each serialized owner turn. Setup validates
@@ -342,7 +345,7 @@ message. Typed code and signed detail remain unchanged, including with color off
 
 ## Frozen machine records
 
-[tools/tusb32x_cli_contract.py](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/tools/tusb32x_cli_contract.py) contains the
+[tools/tusb32x_cli_contract.py](https://github.com/janhavelka/TUSB32x/blob/main/tools/tusb32x_cli_contract.py) contains the
 ordered required keys and implemented command rows. Its parser rejects duplicates,
 missing required keys, bad tokens, unsupported schema, invalid enum/numeric values
 and contradictions in local END status. Additive unknown fields are retained.
@@ -462,24 +465,30 @@ TUSB SESSION schema=1 code=TOKEN_EXHAUSTED detail=0 reason=request_exhausted
 From the source checkout:
 
 ```text
-cmake -S . -B build/native -DTUSB32X_BUILD_TESTS=ON
+cmake -S . -B build/native -DTUSB32X_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build build/native --config Debug
-ctest --test-dir build/native -C Debug -R "tusb32x_cli|tusb32x_console|cli_transcript|cli_contract" --output-on-failure
+ctest --test-dir build/native -C Debug -R "tusb32x_cli|tusb32x_console|cli_transcript|cli_contract" --no-tests=error --output-on-failure
+```
+
+CTest supplies the built fixture path. For a direct checker run, use the actual
+executable path. A Windows multi-configuration Debug build uses the following
+paths. Single-configuration builds omit the `Debug/` directory, and Unix
+builds omit `.exe`.
+
+```text
 python tools/check_cli_contract.py --host build/native/test/Debug/tusb32x_cli_host.exe
 python tools/check_cli_contract.py --host build/native/test/Debug/tusb32x_cli_host.exe --self-test-negative
 ```
 
-The test-only `tusb32x_cli_support` target compiles the two common CPP files.
-Applications compile those same files with `examples/common` on their include
-path and link `TUSB32x`; core never links the CLI. The normal package includes
-the four common files and this guide, while Python contracts/tests remain
-source-checkout tools. No consumer linkage invokes Python or Git.
+The test target `tusb32x_cli_support` and both applications compile
+`Tusb32xCli.cpp` and `Tusb32xCliOutput.cpp` from `examples/common`.
+The core has no CLI, Python or Git dependency. The package includes the CLI,
+console, owner and mailbox sources. Python checks require a source checkout.
 
-The recorded x86-64 host ABI measures `sizeof(Cli)=9416` bytes, including the
-8192-byte output queue. This host measurement does not establish firmware RAM use
-or stack margin. The implemented front ends use static CLI storage; their linked
-S2/S3 image evidence is recorded in [repository-only validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/validation.md). Stack margin,
-serial delivery and electrical timing still need exact-board qualification.
+Both front ends reserve static CLI storage, including the 8192-byte output
+queue. Measure RAM use, stack margin, serial delivery and electrical timing on
+the target board. The [validation record](https://github.com/janhavelka/TUSB32x/blob/main/docs/validation.md)
+identifies linked S2/S3 builds.
 
 The registered `tusb32x_cli` and `tusb32x_console` suites exercise the real shared
 sources. `tusb32x_cli_host` is a persistent, explicitly fake-bus fixture used by
@@ -495,12 +504,7 @@ CTest registers cli_contract and cli_contract_negative with explicit fixture pat
 and finite timeouts, retaining the single cli_transcript registration. All 33
 schemas include full-width record bounds including newline and C terminator.
 
-The Arduino and native-IDF front ends below compile the same fixed shared CLI
-and have linked S2/S3 image evidence. Host fixtures and linked images remain
-software evidence; serial/CC/INT behavior and board memory/electrical
-qualification require separate physical observations.
-
-## Independent prompts 20-22 audit
+## Help ordering and result delivery
 
 Full help emits each of the nine topics once, with its commands contiguous. C++
 and Python fixed rows share that order; no dynamic help registry is involved.

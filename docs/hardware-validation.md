@@ -177,7 +177,7 @@ No observation-plan PASS closes an unresolved silicon gate by itself.
 
 The facts above were checked against the unmodified archived editions; printed
 page numbers below identify their relevant tables. The
-[source inventory](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/reference/README.md)
+[source inventory](https://github.com/janhavelka/TUSB32x/blob/main/docs/reference/README.md)
 describes retained vendor terms; hashes and retrieval metadata are in its linked
 provenance record. Reference payloads are excluded from ordinary packages.
 

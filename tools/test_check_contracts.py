@@ -293,6 +293,15 @@ struct Owner { Owner(const Owner&) = delete; };
         self.replace("idf_component.yml", '    - "LICENSE"', '    - "other.txt"')
         self.reject("IDF and PlatformIO content contracts differ")
 
+    def test_engineering_contracts_stay_out_of_packages(self):
+        """Matching export lists must still reject repository-only engineering notes."""
+        name = "docs/contracts/README.md"
+        (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+        self.append(name, "Maintenance notes")
+        self.manifest(lambda data: data["export"]["include"].append(name))
+        self.append("idf_component.yml", f'    - "{name}"')
+        self.reject(f"forbidden export input: {name}")
+
     def test_malformed_metadata_fails_cleanly(self):
         """Return violations for invalid JSON and unsupported metadata shapes."""
         for text in ("{invalid", "[]", '{"headers": null}', '{"build": 7}'):

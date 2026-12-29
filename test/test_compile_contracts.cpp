@@ -298,7 +298,7 @@ void diagnosticDefaults() {
   CHECK(!diagnostics.identity.identityValid && !diagnostics.interrupt.observationValid);
 
   // Ordinary settings uncertainty is independent of the latest read-only outcome.
-  // This checks copied value storage, not an unimplemented driver's transitions.
+  // Mutating the original must leave the copied evidence intact.
   t::DriverDiagnostics interrupted{};
   interrupted.configurationWriteUnresolved = true;
   interrupted.lastOperationKind = t::OperationKind::READ_PROFILE;

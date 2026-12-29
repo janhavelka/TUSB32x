@@ -2,9 +2,8 @@
  * @file owner_examples.cpp
  * @brief Compile-only owner usage of delivered observation, apply and cancellation contracts.
  *
- * Compile with -fsyntax-only; never link or execute this fixture.
- * These examples check C++ usage, not operation timing, effects or hardware;
- * runtime owner coverage lives in test_operations.cpp.
+ * The header-contract target compiles this fixture without linking or executing it.
+ * Runtime owner coverage lives in test_operations.cpp.
  */
 #include <TUSB32x/TUSB32x.h>
 
@@ -132,8 +131,6 @@ Status startExplicitApply(OwnedOperation& operation, const TUSB32x::DeviceProfil
 
 // Cancel an admitted apply after any independently scheduled owner turn. A coarse
 // WRITING phase or fixed poll count cannot establish whether a write occurred.
-// With the unavailable fake backend an apply cannot be demonstrated successfully;
-// this function only type-checks handling of the future engine's actual evidence.
 // Cancel performs no I2C and cannot undo a write. A matching already terminal
 // operation keeps its original outcome. Successful delivery returns OK even when
 // out.status is CANCELLED or I2C_ERROR; out.hardwareEffect and out.configuration

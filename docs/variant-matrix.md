@@ -1,14 +1,10 @@
 # Variant capabilities and board prerequisites
 
-Prompt 2 source review: 2026-10-23; prompt 35 reconciliation: 2026-10-29.
-TUSB320LAI is the primary acceptance target.
-This source-backed capability specification distinguishes implemented software
-from physical qualification. Register encodings are specified in the
-[register guide](register-map.md); prompt 4 completed the
-[device procedures](device-behavior.md).
-Public values, validators and supplied-byte `decodeRegister` now exist, with
-private transport/identity and pure codec/composition checks through prompt 10.
-The owner now implements initialization, profile observation and read-only
+TUSB320LAI is the primary target. The [register guide](register-map.md)
+defines the encodings and the [device guide](device-behavior.md) describes
+the procedures. The public validators and `decodeRegister` require no bus.
+
+The owner implements initialization, profile observation and read-only
 reconciliation, explicit apply, desired verification and explicit reset for all
 seven I2C variants, subject to the gates below. Full identity/control/effect proof can
 establish KNOWN actual settings;
@@ -19,7 +15,7 @@ acknowledgement and bounded service are implemented for the six 320 variants;
 TUSB322I rejects both before traffic under V_FAULT_CLEAR. Safe raw
 Sync diagnostics and pure passive health are implemented. The CLI routes below are implemented;
 their exact grammar and staging/live/cached effects are in the [CLI guide](CLI.md).
-The [protocol conformance matrix](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/protocol-conformance.md)
+The [protocol conformance matrix](https://github.com/janhavelka/TUSB32x/blob/main/docs/protocol-conformance.md)
 covers all seven configured variants at both legal addresses through public
 operations. This checks address propagation, not physical part identification,
 strap sampling, enable polarity or closure of the unresolved gates below.
@@ -89,9 +85,9 @@ implementation. **Library policy** is our selected behavior, not a silicon claim
 **Hardware result:** none. An ACK or a passing fake does not qualify a device.
 
 Printed page numbers are used throughout. These source IDs identify exact files
-in [the source archive](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/reference/README.md); full hashes, original terms,
+in [the source archive](https://github.com/janhavelka/TUSB32x/blob/main/docs/reference/README.md); full hashes, original terms,
 retrieval and current-download verification times are in
-[provenance.json](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/reference/source/provenance.json).
+[provenance.json](https://github.com/janhavelka/TUSB32x/blob/main/docs/reference/source/provenance.json).
 
 | ID | Exact source | Relevant source locations |
 | --- | --- | --- |
@@ -110,7 +106,7 @@ The TI product pages inspected then linked the revisions above. No separate
 applicable silicon errata was found
 in the inspected product document lists and targeted TI searches; that is a
 bounded search result, not proof of absence. See the dated
-[current-source review](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/reference/README.md#prompt-2-current-source-review).
+[source inventory](https://github.com/janhavelka/TUSB32x/blob/main/docs/reference/README.md).
 
 ## Exact part boundary
 
@@ -275,16 +271,6 @@ No unspecified capability becomes enabled because another family member has it.
 attributed to National Instruments/Michael Auchter, not TI-authored silicon
 guidance. Its reset-mask and cleanup/error behavior, the Betrusted 06/Try.SRC
 claims and incomplete emulator behavior are counterexamples, not test oracles.
-See [focused peer/public source review](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/audit/execution-2-peers.md) and the
-[pinned manifest](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/reference/public-implementations.json). No external code was
-copied into a driver. The [feature coverage](feature-coverage.md) maps each
+The [pinned source manifest](https://github.com/janhavelka/TUSB32x/blob/main/docs/reference/public-implementations.json)
+records revisions, licenses and hashes. [Feature coverage](feature-coverage.md) maps each
 implemented capability and open gate to API, CLI and registered test evidence.
-
-Prompt 35 re-opened the archived B/L/A/V pin, electrical, timing, procedure and
-register pages above and the N/G comparison evidence. V p6 was also rendered to
-check the MIN/TYP/MAX columns: 225/300/375 mA and 1.25 Ω maximum remain the exact
-VCONN limits. All eight local PDF hashes matched their provenance manifest.
-The pinned Linux driver and regmap header/core, armoryctl, Betrusted, Tiliqua,
-Xous emulator and Yocto patch were re-opened; their bytes matched the manifest's
-SHA-256 and Git blob IDs. This source inspection preserves the gates and recorded
-counterexamples; it adds no physical evidence and no revision-06 acceptance.

@@ -8,7 +8,7 @@ is an application mapping; no sibling project is a dependency.
 The [owner guide](owner-operations.md) explains the operating workflow. The
 [API contract](api-contracts.md) owns admission, state, lifetime and time tables;
 the [device procedure guide](device-behavior.md) owns register sequences and
-variant-specific work bounds. [Validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/validation.md) separates host checks,
+variant-specific work bounds. [Validation](https://github.com/janhavelka/TUSB32x/blob/main/docs/validation.md) separates host checks,
 linked framework images and exact-board physical qualification.
 
 ## Current files
@@ -80,7 +80,7 @@ run a generator, Git, Python or Doxygen. Tests ON add maintainer fixtures and
 Python requirements. Compile-only header/signature checks are separate from
 registered runtime suites. The explicit package contents and clean consumption
 checks are documented in [development](development.md) and
-[validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/validation.md). CMake install exports are outside this implementation.
+[validation](https://github.com/janhavelka/TUSB32x/blob/main/docs/validation.md). CMake install exports are outside this implementation.
 
 ## Arduino callback boundary
 

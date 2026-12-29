@@ -33,7 +33,7 @@ power, preparation, teardown and the context's lifetime.
    through Wire can prepare a handle; check every return. This is setup traffic,
    outside core initialization and the bounded callbacks. If any setup receive
    fails, stop and tear down the controller before reuse. Set `preparedAddresses`
-   only for prepared targets: bit0=0x47, bit1=0x67, bit2=0x60, bit3=0x61.
+   only for prepared targets: bit 0=0x47, bit 1=0x67, bit 2=0x60, bit 3=0x61.
    Never resize/end/reconfigure Wire while drivers are bound.
 4. All users acquire the **same** `Context::gate` with a nonblocking try, check
    `retired`, and release after the complete terminal access. The adapter does
@@ -134,7 +134,7 @@ SDK cleanup can add invisible pulses. A read normally uses two backend calls.
 
 ## Electrical and verification boundary
 
-TI SLLSEN9F section7.5, SLLSEP2D/SLLSEQ8D section7.4 and SLLSEO5D section6.5
+TI SLLSEN9F section 7.5, SLLSEP2D/SLLSEQ8D section 7.4 and SLLSEO5D section 6.5
 describe explicit pointer selection with STOP. The adapter uses pointer STOP then
 read STOP, not an inferred repeated START. Seven-bit addresses are base 0x60/61
 and later 0x47/67; LAI 0x8E/8F are wire bytes. SCL must not exceed 400kHz. Verify

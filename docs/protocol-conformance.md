@@ -1,8 +1,13 @@
 # Core protocol conformance
 
-The 29 December 2026 follow-up adds `diagnosticAfterBaseRecovery`,
-`baseDiagnosticReadBoundaries` and `adverseBaseReadBeforePublication` to
-[`tusb32x_operations`](../test/test_reset_recovery.cpp). Both original parts
+This matrix maps device and software requirements to named runtime cases.
+Expected bytes and field tables are independent of production encoders.
+These tests use simulated devices and time. Physical timing, electrical
+behavior, framework firmware and board policy need separate qualification.
+
+The [recovery tests](../test/test_reset_recovery.cpp) include
+`diagnosticAfterBaseRecovery`, `baseDiagnosticReadBoundaries` and
+`adverseBaseReadBeforePublication`. Both original parts
 use the last independent 45 bit 2 proof across raw reads and interrupted
 profile acquisition. The tests check immediate port invalidation, retained
 generations, write effects, failed-read output and recovery history.
@@ -10,18 +15,6 @@ generations, write effects, failed-read output and recovery history.
 reconciliation on each base part. A matching 04 preserves DISABLED,
 a contrary 00 revokes it and an unqualified recovery byte 05 leaves
 no proof to preserve.
-
-Prompt 37 independently rechecked this matrix against the current implementation
-on 2026-10-29. See [final core review](final-audit.md) for reviewed revision,
-fresh Debug/Release execution and preserved qualification limits. The commands
-and counts below retain the earlier audit's dated evidence.
-
-Prompts 16-18, independently re-audited 2026-10-27 from starting commit
-`91e8eb4a1b070c04ca5a62453916978a72da578d`. This matrix maps TI/software
-requirements to implemented APIs and named runtime cases. Tests use independent
-literal bytes and field tables; production encoders are not expected-value
-oracles. Evidence is host software only. Physical timing, electrical behavior,
-framework firmware and board policy require separate qualification.
 
 ## Sources and registered commands
 
@@ -35,9 +28,9 @@ TI source abbreviations refer to the exact archived PDFs and
   LI/HI and LAI/HAI; §7.3.2 p14, Tables 7-12 pp16-20, timing p6.
 - V: [SLLSEO5D](reference/source/TI-TUSB322I-SLLSEO5D.pdf), March 2021,
   TUSB322I; §6.3.2.1-3 pp10-11, Tables 6-7 through 6-11 pp17-20, timing p7.
-- Software: [owner/effect/time baseline](prompts/ENGINEERING_BASELINE.md),
+- Software: [owner/effect/time baseline](contracts/ENGINEERING_BASELINE.md),
   [register map](register-map.md), [procedure contract](device-behavior.md),
-  [raw safety](api-contracts.md), [chip counterexamples](prompts/CHIP_EVIDENCE.md).
+  [raw safety](api-contracts.md), [chip counterexamples](contracts/CHIP_EVIDENCE.md).
 
 File abbreviations in the tables are actual files under `test/`: P =
 `test_protocol.cpp`, C = `test_codecs.cpp`, O = `test_operations.cpp`, F =
@@ -48,39 +41,33 @@ function called by that executable's main or linked suite runner.
 N = `test_protocol_conformance.cpp`, the public operation regression linked into
 the existing operations executable; it adds no new suite or production interface.
 
-| Command key | Registered suite selection | Debug result for final audit code |
-| --- | --- | --- |
-| PROTOCOL | `ctest --test-dir build/audit161718-final -C Debug -R '^tusb32x_protocol$' --output-on-failure` | PASS through ALL |
-| OPERATIONS | `ctest --test-dir build/audit161718-final -C Debug -R '^tusb32x_operations$' --output-on-failure` | PASS through ALL |
-| PORT | `ctest --test-dir build/audit161718-final -C Debug -R '^tusb32x_port$' --output-on-failure` | PASS through ALL |
-| DIAGNOSTICS | `ctest --test-dir build/audit161718-final -C Debug -R '^tusb32x_diagnostics$' --output-on-failure` | PASS through ALL |
-| VALIDATORS | `ctest --test-dir build/audit161718-final -C Debug -R '^tusb32x_validators$' --output-on-failure` | PASS through ALL |
-| ALL | `ctest --test-dir build/audit161718-final -C Debug --output-on-failure` | PASS, 8/8 registered tests |
+Configure and run the five suites from the repository root with a C++17
+compiler and the [host test prerequisites](../test/README.md).
 
-The lead configured `build/audit161718-final` with Ninja Multi-Config and
-`TUSB32X_BUILD_TESTS=ON`, built Debug, then ran ALL successfully. The focused
-selections above show registration and how to rerun a suite; they are not claimed
-as separately executed commands. Reproduce the standard configuration with
-`cmake -S . -B build/audit161718-final -G "Ninja Multi-Config" -DTUSB32X_BUILD_TESTS=ON`
-and `cmake --build build/audit161718-final --config Debug`. Toolchain details and
-Release evidence belong in [validation](validation.md); Release checks stay
-active. Compile-only header/signature checks are not runtime protocol tests.
-Remote CI remains prompt 34 work.
+```text
+cmake -S . -B build/native -DTUSB32X_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/native --config Debug
+ctest --test-dir build/native -C Debug -R "^tusb32x_(protocol|operations|port|diagnostics|validators)$" --no-tests=error --output-on-failure
+```
 
-Debug runtime counts include 161,758 protocol checks, 8,602,548 codec checks,
-622 new public-address checks, 20,490 owner checks, 35,454 profile-observation
-checks, 93,440 apply checks, 88,779 reset/recovery checks and 75,426 diagnostics
-checks. The registered port suite also passed; its detailed counts remain in
-validation. This audit fixes stale literal 322I mode-image permission after equivalent DRP
-recoding, and adds variant-specific failure/interruption tests. Public signatures
-and silicon gates are unchanged.
+| Command key | Registered suite |
+| --- | --- |
+| PROTOCOL | `tusb32x_protocol` |
+| OPERATIONS | `tusb32x_operations` |
+| PORT | `tusb32x_port` |
+| DIAGNOSTICS | `tusb32x_diagnostics` |
+| VALIDATORS | `tusb32x_validators` |
+
+For a focused run, replace the regular expression with the desired suite
+name between `^` and `$`. Release builds also run these assertions. Header
+and signature checks are compile-only.
 
 ## Variant, framing and field matrix
 
 | TI/software requirement | Variant/capability | Public API | Named runtime coverage | Command |
 | --- | --- | --- | --- | --- |
 | Seven-bit low/high addresses; configured part is an owner fact, not inferred polarity. B Table 7-5 p15; L/A Table 5 p15; V Table 6-5 p15 | Six 320 variants, V separately; B 60/61, L/A/V 47/67 | `validateDriverConfig`, `bind`, `startInitialize` | P::addressesAndBindings; Vd::bindingAddressesCallbacksAndTimeouts; O::initializationAndBudgets, identityAndUnsafeControls; N::publicOperationsUseBothLegalAddresses propagates both addresses through initialize/refresh/ACK/raw for all seven | PROTOCOL, VALIDATORS, OPERATIONS |
-| All eight ascending identity bytes; reversed/partial/wrong signature rejected. B Table 7-7 p16; L/A Table7 p16; V Table6-7 p17 | Shared 320 signature; distinct 322 signature | `startInitialize`, `diagnostics` | P::identityAndRevision, transportedIdentityAndRevision; O::identityAndUnsafeControls, identityPublicationNeedsFreshTime | PROTOCOL, OPERATIONS |
+| All eight ascending identity bytes; reversed/partial/wrong signature rejected. B Table 7-7 p16; L/A Table 7 p16; V Table 6-7 p17 | Shared 320 signature; distinct 322 signature | `startInitialize`, `diagnostics` | P::identityAndRevision, transportedIdentityAndRevision; O::identityAndUnsafeControls, identityPublicationNeedsFreshTime | PROTOCOL, OPERATIONS |
 | B has no documented A0; L revision 01, A/V 02; unknown policy retains raw revision without accepting unsupported identity | Explicit revision capability | `startInitialize`, `readRegisterSync`, `diagnostics` | P::accessAndRanges, identityAndRevision; O::identityAndUnsafeControls; D::rawReadMapAndSlot | PROTOCOL, OPERATIONS, DIAGNOSTICS |
 | Explicit pointer, legal contiguous ranges, no hole/wrap; exact address/kind/bytes/length/timeout and no extra callbacks. B §7.5; L/A §7.4; V §6.5 | All seven | Managed `poll`, `readRegisterSync` | P::accessAndRanges, framingTimeoutsAndScratch, scriptedFixtureRejectsMismatches; O::initializationAndBudgets | PROTOCOL, OPERATIONS |
 | Exact receive success is the callback contract; failed/partial receive never publishes scratch; preserve full backend detail and unchanged caller output | All seven; Status-only callback cannot independently measure received length | `readRegisterSync`, `poll`, `takeResult` | P::framingTimeoutsAndScratch, transportedIdentityAndRevision, normalizedStatusesAndAcceptance, scriptedFixtureRejectsSuccessfulShortReceive (rejects a contradictory fixture before copying); D::callbackNormalizationAndRawIsolation; S::everyReadFailureAndInterruption | PROTOCOL, DIAGNOSTICS, PORT |
@@ -90,7 +77,7 @@ and silicon gates are unchanged.
 | Local/peer role and applicability require paired observation; detached is valid NOT_APPLICABLE without usable current/orientation | All seven; conservative accessory/debug applicability | `startRefreshPort`, `portSnapshot` | S::independentStatusEncodings, changedBookends, ccAndVbusEvidence | PORT |
 | ACK actual 09=B5→15 / base B4→14; preserve applied controls rather than staged profile. Settings do not clear pending IRQ | B/L/A; V 09 gate | `startAcknowledgeInterrupt`, `startServiceInterrupt`, `writeRegisterSync` | C::composeIrqResetAndOrdinary; P::composedWriteFrames; I::everyAckByteAndStaged02, unrelatedProfileWritesPreserveLatch; D::rawAckUsesOnlyActualControls | PROTOCOL, PORT, DIAGNOSTICS |
 | Isolate reset bit 08; never replay a read reset bit into settings. DE→56 is field arithmetic only: actual DE rejects settings, while settled D6→56 is safe | B/L/A/V 0A masks | `decodeRegister`, `startReset`, `startApplyProfile`, `writeRegisterSync` | C::composeIrqResetAndOrdinary; R::literalSuccessAndDesiredRetention, freshResetControlsAndIdentityContradictions; D::rawWriteGuards | PROTOCOL, OPERATIONS, DIAGNOSTICS |
-| Protect 45 internal bits 03, require qualified safe image; no raw bypass of role/reset/recovery sequences or guessed settings image | B/L/A 45; V 45 unavailable | apply/reset/recovery and raw APIs | C::composeModesAndRecovery, composeRejections; A::internal45QualificationAndStagedControls; D::rawWriteGuards, protected45EvidenceIsIndependent, rawReadSafetyEvidence | PROTOCOL, OPERATIONS, DIAGNOSTICS |
+| Protect 45[1:0], require qualified safe image; no raw bypass of role/reset/recovery sequences or guessed settings image | B/L/A 45; V 45 unavailable | apply/reset/recovery and raw APIs | C::composeModesAndRecovery, composeRejections; A::internal45QualificationAndStagedControls; D::rawWriteGuards, protected45EvidenceIsIndependent, rawReadSafetyEvidence | PROTOCOL, OPERATIONS, DIAGNOSTICS |
 | Equivalent 322I DRP00/11 is semantic equality, not permission to write a contradicted literal mode image; full proof renews permission | V Table 6-10 p20 plus software safe-image policy | `readRegisterSync`, `startReadProfile`, `writeRegisterSync`, `startApplyProfile`, `startReconcile` | D::equivalentModeObservationsRevokeStaleWriteImages covers both directions and raw/partial managed observations; raw and typed writes reject without traffic until full proof | DIAGNOSTICS |
 | Base unattached precheck only for actual mode change; cable can race read→write. Attached current-only update remains legal; no-op verifies without writes; pre-write cancellation preserves actual proof | B §7.4.1-2 p14, Table 7-7 p19 | `startApplyProfile` | A::baseAttachmentAndWriteOrder, noOpAndVerification, prewriteAndEveryBoundary, interruptedBaseModeEvidence | OPERATIONS |
 | Separate disable/mode/wait/enable, retain requested disabled final state; 0A disableTerm and 45 disableRdRp independently effective | L/A §7.3.2 p14; B/L/A 45; 5 ms plus a separate one-tick software margin | `startApplyProfile`, `configurationSnapshot` | A::literalModePlans, ufpAndSettingsOnlyPlans, physicalModeWait, exactWaitGatesAndLateFinalTime; O::independentTerminationEvidence | OPERATIONS |
@@ -101,10 +88,7 @@ and silicon gates are unchanged.
 
 ## Required observable cross-operation scenarios
 
-These existing equivalents retain readable names; no duplicate solely for a
-suggested prompt name is required.
-
-| Prompt 18 scenario | APIs and variants | Named runtime tests and observable boundary | Command |
+| Scenario | APIs and variants | Named runtime tests and observable boundary | Command |
 | --- | --- | --- | --- |
 | `failed_write_may_have_applied` | apply B/L/A/V; reset all seven; recovery B; ACK B/L/A; supported raw writes | A::faultsAtEveryWriteAndProofRead and tusb322ModeWriteFailures cover each mutating phase with both applied/no-applied error; R::everyCallbackFault and I::everyTransportFailure do the same for their writes. D::rawOrdinaryWrites adds both raw effect outcomes and an unrelated successful ID read without trust repair; rawAckUsesOnlyActualControls models failed ACK both clearing and retaining the latch. Original error/detail, earlier effects and terminal callback count survive. A::mismatchAndExplicitRecovery and R::recoveryHistoryAndExplicitRestart reject blind replay/trust repair. | OPERATIONS, PORT, DIAGNOSTICS |
 | `cancel_after_each_phase_is_bus_silent` | all owner starts; per-variant supported plans | O::interruptionAtEveryPhase; F::everyReadFailureAndInterruption; A::prewriteAndEveryBoundary, tusb322ModeInterruptionBoundaries; R::everyInterruptionBoundary; I::interruptedBoundaries. Include first transfer, each later callback, waits, final callback before fresh publication, end/result retention; O::reinitializationAndAtomicBinding and R::recoveryHistoryAndExplicitRestart cover rebind. | OPERATIONS, PORT |
@@ -126,6 +110,4 @@ access contradiction, VCONN-fault clear transaction or direct non-reset DRP
 procedure. Callback counts, historical operation effects, raw observation,
 configuration trust and port applicability remain separate evidence.
 
-The [current peer audit](audit/execution-18-peers.md) records fresh source/state
-inspection and adopted/rejected conventions. Final execution results and tool/
-hardware limits are maintained in [validation](validation.md).
+See [validation](validation.md) for recorded results and hardware limits.

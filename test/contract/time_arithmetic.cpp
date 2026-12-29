@@ -2,7 +2,7 @@
  * @file time_arithmetic.cpp
  * @brief Compile-only specification vectors for unsigned owner-clock arithmetic.
  *
- * These independent constexpr helpers describe the planned arithmetic contract.
+ * These independent constexpr helpers describe the owner-clock contract.
  * They are not production helpers or an operation engine. Static assertions prove
  * the listed integer relationships, not callback timing, fresh clock sampling,
  * engine transitions, adapter bounds or physical hardware waits.

@@ -12,7 +12,7 @@ exact declarations and field defaults. The [architecture](architecture.md),
 [transport](transport.md), [register map](register-map.md),
 [device procedures](device-behavior.md) and [diagnostics](diagnostics.md) cover
 their respective boundaries. Software checks and physical qualification are
-reported separately in [validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/validation.md).
+reported separately in [validation](https://github.com/janhavelka/TUSB32x/blob/main/docs/validation.md).
 
 TUSB322I DRP00/11 semantic equality does not prove the old literal mode bits are
 still safe to write. An observed recoding revokes that 0A write image while
@@ -36,7 +36,7 @@ The header Doxygen owns the complete field/default inventory.
 | Config.h: PortMode, SourceCurrent, SourcePreference, DrpDutyCycle, CcDebounce, DeviceProfile | Requested silicon settings only; default DRP/default-current/normal/50%/168 ms and false disable controls are a candidate, not reset defaults |
 | Config.h: Attachment, PortRole, Orientation, DetectedCurrent, Accessory, SnapshotCoherence | Distinguish unknown, not applicable, local/peer roles and raw CC input names; no voltage/load/USB-PD permission |
 | [TUSB32x.h](../include/TUSB32x/TUSB32x.h): OperationToken, OperationTiming | Nonzero instance-local uint64 token; owner uint64 millisecond admission/deadline, no clock inside core |
-| TUSB32x.h: OperationKind, OperationState, OperationPhase | Exact baseline kinds/states; phase NONE/READING/WRITING/WAITING/FINISHING is coarse progress, not a private switch offset |
+| TUSB32x.h: OperationKind, OperationState, OperationPhase | The engine reports READING, WRITING or WAITING during work and NONE on completion. FINISHING is defined but never emitted by this engine. |
 | TUSB32x.h: ConfigurationState, HardwareEffect, TerminationState, ResetState | Independent actual-configuration, write-acceptance, termination and reset-completion facts |
 | TUSB32x.h: PortField, ProfileField and raw-valid constants | Named bit masks; decoded validity is independent of byte availability and current usability |
 | TUSB32x.h: PortSnapshot | Raw08/final09, per-field interpretation, invalidation, acquisition time, sequence and configuration provenance |
@@ -106,7 +106,7 @@ their writes are gated. Apply admission compares proved actual settings
 and rejects gated changes; an unchanged gated field permits independent
 supported changes. Validation neither observes those fields nor authorizes any
 transition, including return to DRP. See the [register map](register-map.md).
-The [validator suite](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/test/test_validators.cpp) exercises capabilities, all
+The [validator suite](https://github.com/janhavelka/TUSB32x/blob/main/test/test_validators.cpp) exercises capabilities, all
 invalid underlying bytes, input preservation and counting callbacks that stay zero.
 
 ## Status and error boundaries
@@ -213,7 +213,7 @@ A late pending success becomes owner TIMEOUT; an actual callback failure and
 its full detail remain primary even if a later timestamp is late. Starts,
 lifecycle/cache/result methods and cancellation are bus-silent. See the exact
 precedence/lifetime/time tables below and the repository-only
-[validation record](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/validation.md).
+[validation record](https://github.com/janhavelka/TUSB32x/blob/main/docs/validation.md).
 
 The [device procedure guide](device-behavior.md#fixed-observations-and-shared-proof)
 defines the fixed profile/full-proof plans, differences-only apply, reset and
@@ -272,11 +272,7 @@ authorizes a write or removes an unresolved silicon/board prerequisite.
 
 ## Method admission and output preservation
 
-These tables are implemented for the delivered owner and raw methods and are
-exercised by the registered suites. The
-[historical peer review](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/audit/execution-11-peers.md) records the implementations
-and tests compared. The baseline's precedence is unchanged. Evaluate the
-following rows in order; stop at the first applicable rejection. Rejections
+Evaluate the following rows in order and stop at the first applicable rejection. Rejections
 preserve all caller outputs and instance state, including token allocation,
 desired settings, progress and counters. No rejected admission invokes a callback.
 
@@ -462,7 +458,7 @@ matches `diagnostics.initialized`, not `lastOperationStatus.ok()`.
 
 | Event | Desired | Observed / verified / current state |
 | --- | --- | --- |
-| Empty target | Absent, generation0 | Absent, UNCONFIGURED |
+| Empty target | Absent, generation 0 | Absent, UNCONFIGURED |
 | Accepted Apply | Copy complete candidate; saturating desiredGeneration increment | No actual change yet; old proof/port preserved |
 | Pre-write cancel/deadline/rejection | Accepted desired remains | Keep old proved actual state; rejected admission changes nothing |
 | First possible Apply write | Unchanged | APPLYING; port invalidated before invocation; interrupted work leaves UNKNOWN |
@@ -507,13 +503,13 @@ Complete valid non-DRP proof with a clear reset bit returns CONFIGURATION_MISMAT
 | Evidence/event | Required fact |
 | --- | --- |
 | All applicable disable controls clear, settled reset/mode proof | Termination ENABLED; not an electrical measurement |
-| A controlling disable proved effective, no contradictory transient uncertainty | DISABLED; clear0A alone cannot override set45 |
+| A controlling disable proved effective, no contradictory transient uncertainty | DISABLED; clear 0A alone cannot override set 45 |
 | Missing/ambiguous control or transient evidence | UNKNOWN; retain individual raw controls |
 | Possible settings write, including raw diagnostic write | Set configurationWriteUnresolved before invocation; retain through later read-only results/end/rebind. Complete current-control/effect proof clears it, including KNOWN with desired mismatch |
 | Asserted reset bit from any successful read or attempted reset command | MAY_BE_PENDING, config/port invalidated immediately |
 | Required reset settling plus complete clear-bit/postcondition proof | COMPLETED; does not prove ambiguous command acceptance |
 | Mode sequence interrupted after possible write | modeTransitionUnresolved=true until bounded observation/settling proves current controls; not proof old request succeeded |
-| Base recovery interrupted after possible04 | recoverySequenceUnresolved=true; zero45, reset, take or arbitrary elapsed time cannot clear historical sequence obligation |
+| Base recovery interrupted after possible 04 | recoverySequenceUnresolved=true; zero 45, reset, take or arbitrary elapsed time cannot clear historical sequence obligation |
 | Explicit complete base recovery | Clear its recovery obligation; OK/CONFIRMED for this sequence, configuration still UNKNOWN until F |
 | Reset possibly accepted with callback failure | resetAcceptanceUncertain=true; later settled proof can establish current state without claiming the old command ran |
 
@@ -607,7 +603,7 @@ wait cannot finish before deadline, no late write or automatic new operation is
 allowed. A raw reset observation has no time argument: a later explicit reconcile
 must establish its conservative anchor. Never use an old last-poll time for it.
 
-The compile-only [arithmetic fixture](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/test/contract/time_arithmetic.cpp) checks
+The compile-only [arithmetic fixture](https://github.com/janhavelka/TUSB32x/blob/main/test/contract/time_arithmetic.cpp) checks
 the unsigned rules independently of runtime engine tests. The external owner
 example extends a uint32 source using checked modulo deltas below 2^31, sampling
 more often than that horizon; reject ambiguous/backward input without changing
@@ -640,7 +636,7 @@ clock sampling. `startAcknowledgeInterrupt(const OperationTiming&, OperationToke
 and `startServiceInterrupt(const OperationTiming&, OperationToken&)` are also
 implemented. Both need current validated identity; UNKNOWN configuration does
 not block a fresh safe actual-control image. TUSB322I returns UNSUPPORTED_FEATURE
-before any traffic while V_FAULT_CLEAR gates all09 writes.
+before any traffic while V_FAULT_CLEAR gates all 09 writes.
 
 Attachment is relative to the local port and does not equal requested mode.
 Normal source/sink observations have separate opposite local/peer roles;
@@ -648,7 +644,7 @@ accessory status does not invent a normal peer role. Detached orientation and
 current can be valid NOT_APPLICABLE values. Reserved accessory/advertisement
 encodings retain raw bytes with invalid affected fields. The paired status and
 selected variant establish applicability; a single decoded byte cannot.
-The [register guide](register-map.md#complete-port-interpretation-implemented-prompt-15) defines the complete
+The [register guide](register-map.md#complete-port-interpretation) defines the complete
 applicability matrix. Ordinary sink detection accepts codes 0/1/3 only with
 accessory code 0; charge-through accepts detected-current code 2. Extended
 local-UFP debug current remains UNKNOWN under conservative library policy.
@@ -668,9 +664,9 @@ Raw active-cable evidence does not establish usable current or powered VCONN.
 | --- | --- |
 | Default | invalidated=true, no raw or decoded validity, sequence/time absent |
 | S begins | Capture owner time, verifiedGeneration and configurationState immediately before first R09 |
-| All R09/R08/R09 succeed and fresh completion poll passes deadline | Publish raw08 and final09, valid fields, captured acquisition provenance; increment saturating sequence; invalidated=false |
-| Bookends equal under0xE0 | BOOKENDS_MATCH; apply documented field/context validity, never claim atomicity |
-| Bookends differ under0xE0 | CHANGED_DURING_READ; clear detected-current/accessory/active-cable validity, current/accessory UNKNOWN; independent final09 and08 advertisement fields can remain valid |
+| All R09/R08/R09 succeed and fresh completion poll passes deadline | Publish raw08 and final 09, valid fields, captured acquisition provenance; increment saturating sequence; invalidated=false |
+| Bookends equal under 0xE0 | BOOKENDS_MATCH; apply documented field/context validity, never claim atomicity |
+| Bookends differ under 0xE0 | CHANGED_DURING_READ; clear detected-current/accessory/active-cable validity, current/accessory UNKNOWN; independent final 09 and08 advertisement fields can remain valid |
 | Required read fails, cancellation or expiry before complete publication | Preserve all old raw/typed data, sequence, acquisition time and provenance; no partial replacement |
 | End, external invalidation, possible port-affecting write | Set invalidated=true; preserve historical fields/time; ACK alone does not invalidate the port observation |
 | Detached complete sample | NOT_APPLICABLE interpretations can be valid; not an error or OFFLINE signal |
@@ -725,7 +721,7 @@ ACK-only has no pending-after evidence. A pending recheck permits successful
 bounded service and exposes remaining work for explicit owner policy. Cancellation,
 expiry and failure retain all earlier observations and possible write effects.
 No repeated ACK, guessed ACK delay, GPIO/ISR service or event queue is added.
-TUSB322I keeps raw fault bit3 validity separate; all09 writes and ACK/service remain
+TUSB322I keeps raw fault bit 3 validity separate; all 09 writes and ACK/service remain
 gated, and IRQ W1C is never treated as a fault acknowledgement. Read-only does
 not establish non-destructive fault access from TI's unresolved RCU wording.
 
@@ -768,16 +764,14 @@ health. `clearTransportStats` clears only all-callback totals/lastStatus. It can
 reset the managed streak/totals, last failure, trust, token, result or effects.
 New targets reset current target readiness, but instance transport history remains.
 
-<a id="required-future-behavioral-checks"></a>
-
 ## Behavioral acceptance vectors
 
 These acceptance vectors cover the delivered engine and diagnostics. Registered
 suites exercise lifecycle/token/time behavior, profile observation/application,
 reset/recovery, port publication, interrupt handling and raw diagnostics/health.
-The [protocol conformance matrix](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/protocol-conformance.md)
+The [protocol conformance matrix](https://github.com/janhavelka/TUSB32x/blob/main/docs/protocol-conformance.md)
 connects subtle boundaries to named runtime cases. Actual commands/results are
-recorded in [validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/validation.md); compile-only fixtures are separate.
+recorded in [validation](https://github.com/janhavelka/TUSB32x/blob/main/docs/validation.md); compile-only fixtures are separate.
 Combine the rejection ordering above with every write/failure boundary in the
 procedure guide; test callback counts, outputs, state and original status together.
 
@@ -791,7 +785,7 @@ procedure guide; test callback counts, outputs, state and original status togeth
 | O06 | Invalid bind or different unresolved target | Entire old binding/evidence preserved; both callback pointers participate in association |
 | O07 | Cancel before any apply write | Desired changed once, proved actual and port preserved, effect NONE |
 | O08 | Failed/cancelled write at every sequence boundary | Original status/detail, PARTIAL/INDETERMINATE as evidenced, no cleanup/retry; result take preserves obligations |
-| O09 | Recovery interrupted, end/take/rebind/init | Full matching I/P can set initialized despite CONFIGURATION_UNKNOWN; explicit recovery admitted; zero45 alone cannot repair sequence |
+| O09 | Recovery interrupted, end/take/rebind/init | Full matching I/P can set initialized despite CONFIGURATION_UNKNOWN; explicit recovery admitted; zero 45 alone cannot repair sequence |
 | O10 | Complete F mismatch then explicit new apply | KNOWN actual committed, desired unchanged, mismatch valid; new apply can use actual image |
 | O11 | ReadProfile match / contradiction / reserved field / failed read | No promotion; contradiction/reserved invalidates current proof; failed image preserves previous complete data/time |
 | O12 | Invalid/backward/half-range poll; equal tick; uint64 wrap | Invalid preserves every field; equal valid but no elapsed wait; wrapping deadline/waits work |
@@ -811,14 +805,14 @@ procedure guide; test callback counts, outputs, state and original status togeth
 
 ## Verification boundary
 
-The [fixture instructions](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/test/README.md) compile each delivered header in
+The [fixture instructions](https://github.com/janhavelka/TUSB32x/blob/main/test/README.md) compile each delivered header in
 isolation, check constant evaluation/explicit conversion, and link two real
 Status consumers. Public signatures and the
-[owner examples](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/test/contract/owner_examples.cpp) are syntax-checked only;
+[owner examples](https://github.com/janhavelka/TUSB32x/blob/main/test/contract/owner_examples.cpp) are syntax-checked only;
 the arithmetic fixture evaluates specification expressions at compile time. These
 checks establish their passive/compile-only contracts. Separate runtime suites
 exercise validators, private transport/codecs, initialization and profile
 observation/apply/verify/reconciliation, and
 public link tests call every delivered method. None proves
 linked framework firmware or physical qualification. Results and tool versions
-are in [validation](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/validation.md).
+are in [validation](https://github.com/janhavelka/TUSB32x/blob/main/docs/validation.md).

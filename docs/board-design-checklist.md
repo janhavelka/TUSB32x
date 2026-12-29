@@ -1,10 +1,10 @@
 # Board design checklist
 
-Prepared 2026-10-29 before a schematic or physical fixture exists. This is a
-design-review worksheet, not a qualified reference circuit. Start with
-TUSB320LAI as the library's primary target; select a different exact part only
-after reviewing its separate requirements in the [variant matrix](variant-matrix.md).
-The intended product role and power architecture are still undecided.
+Use this worksheet to review a proposed circuit. TUSB320LAI is the
+library's primary target. Review the exact part in the
+[variant matrix](variant-matrix.md) before choosing the product role,
+power architecture and wiring. Completing this checklist does not qualify
+a circuit.
 
 ## Record the design choices
 
@@ -80,7 +80,7 @@ review rather than treating this worksheet as a replacement datasheet.
 | TUSB320 / TUSB320I | 0x60/0x61; source-capable startup after VDD loss can require explicit base recovery after identity validation. Never copy that recovery into generic setup. |
 | TUSB320LI / TUSB320HI | Review TI's recorded recommendation against new DFP/DRP use and their separate electrical limits. |
 | TUSB320HI / TUSB320HAI | Active-high EN; high operating range 1.05–3.65 V and absolute maximum 4 V. Do not tie EN to a 5 V VDD. |
-| TUSB322I | 4.5–5.5 V device supply; VCONN operation has separate 5 V supply/bulk requirements. Pin3 is VBUS_DET, pin4 DIR, no PORT. No established DFP-only VBUS_DET omission. Advertisement, all 09 writes/fault handling and direct non-reset DRP return remain restricted. |
+| TUSB322I | 4.5–5.5 V device supply; VCONN operation has separate 5 V supply/bulk requirements. Pin 3 is VBUS_DET, pin 4 DIR, no PORT. No established DFP-only VBUS_DET omission. Advertisement, all 09 writes/fault handling and direct non-reset DRP return remain restricted. |
 
 Do not make 320 and 322 footprints interchangeable by name alone. The
-[bring-up plan](bring-up-plan.md) defines what the future assembled board must prove.
+[bring-up plan](bring-up-plan.md) defines what to verify on an assembled board.

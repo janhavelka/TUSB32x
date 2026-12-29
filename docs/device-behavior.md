@@ -1,13 +1,11 @@
 # Transport and silicon procedure contract
 
-Initially specified in prompt 4 on 2026-10-23; implemented through raw diagnostics
-in prompt 17 and rechecked against the current engine in prompt 35 on 2026-10-29.
-Host checks prove software behavior, not adapter timing or physical hardware qualification.
+Host checks cover the operation engine. Physical framing and timing still
+need independent adapter and board qualification.
 Read the [variant matrix](variant-matrix.md), [register map](register-map.md),
-[encoding vectors](register-vectors.md) and [owner baseline](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/prompts/ENGINEERING_BASELINE.md).
-The API guide identifies delivered methods. Admission/result contracts were
-completed in prompts 5–6; one operation engine implements them in prompts 11–17.
-The [protocol conformance matrix](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/protocol-conformance.md)
+[encoding vectors](register-vectors.md) and [owner baseline](https://github.com/janhavelka/TUSB32x/blob/main/docs/contracts/ENGINEERING_BASELINE.md).
+The [API guide](api-contracts.md) defines admission and result ownership.
+The [protocol conformance matrix](https://github.com/janhavelka/TUSB32x/blob/main/docs/protocol-conformance.md)
 maps these procedure, interrupt and interruption rules to current named host
 tests. Both possible outcomes of failed raw writes/ACKs retain uncertainty;
 an unrelated successful read cannot establish configuration trust.
@@ -26,13 +24,9 @@ TUSB320LAI/TUSB320HAI and **V** TUSB322I. No other variant is implied.
 | V: SLLSEO5D, March 2021 | §6.5 pp15–16 | §§6.3.2–3 pp9–11, §6.3.8 p13, §6.4.4 p14, Tables 6-9–6-10 pp18–20 | §5.6 p6, §5.7 p7 |
 | N: SLAAE24, May 2021 | Not a substitute for exact part framing | Startup §4.1 p5; IRQ clear §8 p9 | Application examples, not new family deadlines |
 
-Sources and original terms are retained in [provenance](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/reference/source/provenance.json).
-Official B/L/A/V downloads matched the archived bytes during the prompt 4 source
-audit. No applicable separate erratum was found in the inspected product lists
-and targeted TI search; this is not proof that none exists. Unresolved claims
-below remain gated. TI facts, the selected library procedure and future hardware
-evidence are distinct. [Peer evidence](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/audit/execution-4-peers.md) supplies
-engineering patterns only.
+Sources and original terms are retained in [provenance](https://github.com/janhavelka/TUSB32x/blob/main/docs/reference/source/provenance.json).
+No applicable separate erratum was found in the inspected TI product lists
+and targeted searches. The unresolved claims below remain gated.
 
 The application establishes valid power, enable/ADDR/PORT straps, bus electrical
 conditions and exclusive configuration ownership of each target. It owns VBUS,
@@ -51,12 +45,10 @@ their safe control image; apply requires known actual controls at admission.
 
 ## Transport framing and callback contract
 
-Prompt 9 implements the [private terminal transport](transport.md) and its host
-protocol checks. The facade and owner procedures through interrupt service are
-implemented in prompts 11-16. The [Arduino adapter](arduino-transport.md)
-and [native IDF adapter](idf-transport.md) implement the selected framing for
-their audited SDK configurations;
-physical framing/timing qualification is separate and has not been performed.
+The [terminal transport](transport.md) supplies a single callback boundary
+for all operations. The [Arduino adapter](arduino-transport.md) and
+[native IDF adapter](idf-transport.md) implement the following framing for
+their audited SDK configurations.
 
 Every logical read selects a one-byte pointer, including repeated reads of the
 same register. Select **STOP-separated pointer/write then read** for the standard
@@ -154,10 +146,10 @@ These are library-selected, acyclic plans. They intentionally use one common
 proof path, fixed storage and scalar controls instead of a generic register
 cache or retries until stable.
 
-Implemented through prompt 16: `startInitialize`, `startReadProfile`,
+The engine serves `startInitialize`, `startReadProfile`,
 `startApplyProfile`, `startVerifyProfile`, `startReconcile`, `startReset`,
 `startRecoverDeadBattery`, `startRefreshPort`, `startAcknowledgeInterrupt` and
-`startServiceInterrupt`. IRQ operations are implemented in prompt 16.
+`startServiceInterrupt`.
 In `src/TUSB32xOperations.cpp`, `startOperation`
 shares admission, `acceptRead` stages each byte and `publishConfiguration`
 commits the complete P. `observeControl` invalidates contradicted proof before
@@ -190,7 +182,7 @@ unrelated read cannot supply missing effect proof.
 | F with all applicable typed fields and settled effect evidence | Publish KNOWN actual verified profile and saturating verified generation. Retained desired, if any, stays unchanged; apply/verify/reconcile comparison mismatch returns CONFIGURATION_MISMATCH while actual remains KNOWN. |
 | All applicable disable controls observed and effects settled | Publish independent ENABLED or DISABLED termination, even without full configuration trust. A later contrary disable bit invalidates this proof immediately, including when a subsequent read fails or the operation is cancelled. |
 | Reset pending before reconciliation | First fresh poll anchors 96 ticks, then one F. Complete F with reset clear establishes reset COMPLETED; unrelated reserved profile fields can still prevent KNOWN. Newly asserted reset remains MAY_BE_PENDING. |
-| Interrupted base recovery | Neither clear45, elapsed time nor F can prove the missing historical sequence. Keep that obligation; only explicit recovery or local forgetting addresses it. |
+| Interrupted base recovery | Neither clear 45, elapsed time nor F can prove the missing historical sequence. Keep that obligation; only explicit recovery or local forgetting addresses it. |
 
 P costs at most 4 callbacks/4 TX/4 RX bytes for B/L/A, or 3/3/3 for V.
 F costs 5/5/12 for B, 6/6/13 for L/A, and 5/5/12 for V. Each scalar
@@ -213,7 +205,7 @@ disabled or enabled configuration. It does not claim the old requested sequence
 succeeded. For a possibly pending reset use the corresponding 96-tick interval
 and F with reset clear. These are bounded read-only waits, not write retries.
 No repeated F is performed if the proof remains incomplete.
-Any successful observation of asserted 0A reset bit3 retains MAY_BE_PENDING
+Any successful observation of asserted 0A reset bit 3 retains MAY_BE_PENDING
 and invalidates affected current trust, including P, reset's preparatory R0A
 and raw diagnostics. Raw reads can still return OK with the requested byte;
 they have no fresh owner time and cannot create a completion anchor. If F first
@@ -225,7 +217,7 @@ ResetState::COMPLETED means the reset settling interval and postconditions were
 observed; after ambiguous command acceptance it does not prove that a reset was
 accepted. Retain that acceptance uncertainty and the old operation result
 separately. A clear bit without the interval and F leaves MAY_BE_PENDING/UNKNOWN.
-Interrupted B recovery is different: elapsed time and a clear45 cannot establish
+Interrupted B recovery is different: elapsed time and a clear 45 cannot establish
 its historical 04/wait/00 sequence. Retain that unresolved obligation and UNKNOWN
 trust through reconciliation, reinitialization, end/rebind and result take. Only
 a successful explicitly requested recovery supplies that sequence evidence;
@@ -275,18 +267,18 @@ reserved R, IRQ or reset bits. Validate the complete write plan before starting.
 A no-op still compares F against desired: it can return CONFIGURATION_MISMATCH
 or CONFIGURATION_UNKNOWN if later evidence contradicts the admitted image.
 
-For any ordinary W45, require known actual internal bits 03=00 before admission.
-L/A documents that internal default; on B this zero requirement is conservative
-library policy, not an inferred numeric reset default. Nonzero/unknown internal
-bits give CONFIGURATION_UNKNOWN without a write; do not repair them. The gate
-affects a requested 45 change, not independent reads or permitted changes elsewhere.
-Keep the composer's preservation arithmetic separate from this qualification.
+Before an ordinary `0x45` write the two internal bits `[1:0]` must be
+known to be zero. L/A documents that default. The base part has no stated
+numeric default there, so the zero requirement is a library precaution.
+A nonzero or unknown value returns `CONFIGURATION_UNKNOWN` for a requested
+change to `0x45`. Independent reads and permitted changes elsewhere remain
+available.
 
 | Operation case | Prerequisites and ordered changes | Required verification/effects |
 | --- | --- | --- |
 | Ordinary B/L/A advertisement or duty/accessory setting | One W08 and/or W09 for changed fields; IRQ bit is zero. B has no accessory-disable field | F compares the final complete profile, not live status; current advertisement is not a VBUS-power command |
 | Ordinary debounce / L/A/V preference / disableTerm, unchanged mode | At most one composed W0A, no reset; no role sequence just for unchanged mode | F; changing disableTerm changes CC/state-machine availability, not 45; no additional TI wait is specified for a standalone control change |
-| Ordinary B/L/A disableRdRp | At most one W45, preserving actual internal 03; set disable early, clear it last after any mode wait/changes | F checks45 and all other applicable controls. No inherited 30 ms delay except explicit B recovery. This direct control cannot clear recovery history |
+| Ordinary B/L/A disableRdRp | At most one W45, with bits [1:0] confirmed zero. Set disable early, clear it last after any mode wait/changes | F checks45 and all other applicable controls. No inherited 30 ms delay except explicit B recovery. This direct control cannot clear recovery history |
 | B actual MODE_SELECT change | Owner/fixture keeps cable unattached for the transition. First R09 must show detached; otherwise CONFIGURATION_UNKNOWN, zero writes. Then W0A changes mode and any requested debounce together, before other setting writes | B §§7.4.1–2 p14/Table 7-7 p19. F verifies controls; it cannot prove the port stayed unattached between the precheck and write |
 | L/A actual mode change | Separate W0A setting only disableTerm; separate W0A with new mode and requested other 0A controls, still disabled; wait 6 ticks; clear disableTerm in a separate W0A only if final requested state is enabled | L/A §7.3.2 p14. F verifies controls. A requested disabled final state stays disabled; holding it there follows Table 10's disabled-state definition, not a claim that an enabled role has been entered |
 | V actual mode change to DFP/UFP | Separate W0A disable; separate mode/control W0A while disabled; separate enable W0A only if requested. No added 5 ms wait | V §§6.3.2.1–2 pp10–11/Table 6-10 p20. F; source attachment may autonomously activate VCONN. Final disabled request holds the disabled state |
@@ -294,7 +286,7 @@ Keep the composer's preservation arithmetic separate from this qualification.
 
 For B with a mode change, perform the detached precheck before **any** write,
 then the mode write. For other cases start with any requested 45 disable, then
-changed08/09, then the 0A step(s); a requested 45 enable comes last. With B mode
+changed 08/09, then the 0A step(s); a requested 45 enable comes last. With B mode
 already written, continue that order without a second 0A write. Each register 45
 change occurs once, either early disable or late enable. For L/A/V the first
 disable write preserves all other actual 0A fields; the mode write may combine
@@ -338,7 +330,7 @@ without traffic: L/A §7.3.3 p14 and V §6.4.4 p14 do not prescribe this workaro
 | 5 | R(45,1), require `(value & 0x07) == 0`; fresh completion check | Mismatch returns CONFIGURATION_MISMATCH and leaves incomplete evidence; full success proves this recorded sequence |
 
 TI requires ignoring transient status between the writes. There is no port read
-in this plan. A later zero45 proves current control bits only. The operation
+in this plan. A later zero 45 proves current control bits only. The operation
 retains historical sequence uncertainty through cancel/end/result consumption,
 visible in diagnostics; a new explicit owner request may retry the whole sequence.
 The recovery readback does not revalidate unrelated controls or promote an
@@ -408,7 +400,7 @@ it merely because another operation kind completed. An actual failed callback or
 missing reset postcondition still fails reset with its original error or the
 specified mismatch/unknown status.
 
-## Complete port refresh (implemented prompt 15)
+## Complete port refresh
 
 `startRefreshPort` uses the existing admission, token, deadline and retained
 result slot. A valid binding suffices; no initialization or known configuration
@@ -418,9 +410,9 @@ at most three callbacks, three TX and three RX payload bytes, with zero writes,
 retries, ACKs or resets. Larger budgets remain ceilings; zero budget makes no
 callback. Completion requires the existing fresh owner-time/deadline check.
 
-The first09 callback captures owner time, verified configuration generation and
+The first 09 callback captures owner time, verified configuration generation and
 configuration state before invoking transport. `detail::decodePort` uses the
-[complete interpretation matrix](register-map.md#complete-port-interpretation-implemented-prompt-15).
+[complete interpretation matrix](register-map.md#complete-port-interpretation).
 Only final complete publication assigns `_port`, advances its saturating sequence
 and clears invalidated. Failed reads, cancel and deadline preserve the entire
 old snapshot. End/external invalidation and possible port-affecting writes retain
@@ -459,9 +451,9 @@ Table 7-7 p18 identifies the RCU interrupt field.
 For ACK-only and service, compose `(actual09 & 0x06) | 0x10` on B or
 `(actual09 & 0x07) | 0x10` on L/A. Both use the observed actual controls.
 
-V ACK/service and every09 write remain unavailable under V_FAULT_CLEAR.
-V09 reads retain raw fault bit3/validity with unresolved consuming semantics;
-IRQ10 ACK is not a fault ACK. No separate fault-clear method is invented.
+V ACK/service and every 09 write remain unavailable under V_FAULT_CLEAR.
+V09 reads retain raw fault bit 3/validity with unresolved consuming semantics;
+IRQ 10 ACK is not a fault ACK. No separate fault-clear method is invented.
 
 A successful service can return with recheck pending=true: the bounded pass
 finished, but more work may remain for owner policy. Do not loop or automatically
@@ -473,8 +465,8 @@ ACK/recheck failure; retain original error, write acceptance and remaining-latch
 uncertainty separately. Cancellation/deadline has the same preservation rule.
 
 The implemented `prepareInterruptAck` shares the existing `composeWrite` ACK
-intent. ACK-only publishes its fresh09 sample after the owner deadline check;
-service publishes IRQ-before evidence only with its complete S. A partial first09
+intent. ACK-only publishes its fresh 09 sample after the owner deadline check;
+service publishes IRQ-before evidence only with its complete S. A partial first 09
 does not replace older diagnostic IRQ history. Admission clears only the new
 operation's IRQ record, not the previous cached diagnostic record.
 
@@ -490,7 +482,7 @@ operation's IRQ record, not the previous cached diagnostic record.
 
 Each evidence publication also updates the cached diagnostic IRQ record. A new
 operation that obtains no IRQ evidence leaves that history untouched; successful
-plain refresh changes only its PortSnapshot IRQ field. Contradictory actual09
+plain refresh changes only its PortSnapshot IRQ field. Contradictory actual 09
 controls invalidate current configuration trust immediately, including on service
 recheck, but never overwrite the pre-ACK port's acquisition provenance or change
 its invalidated flag. These facts remain separate from normal lifecycle invalidation.
@@ -590,7 +582,7 @@ the core nor a raw active-cable bit supplies or proves board power.
 These literal specifications supplement the register vectors. Their software
 boundaries are exercised by the registered protocol, operations, port and
 diagnostics suites, with named runtime mappings in
-[repository-only protocol conformance](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/protocol-conformance.md) and
+[repository-only protocol conformance](https://github.com/janhavelka/TUSB32x/blob/main/docs/protocol-conformance.md) and
 [feature coverage](feature-coverage.md). Physical fixture/timing evidence remains
 NOT RUN. Non-target controls are valid and proved unless the case states otherwise.
 
@@ -603,28 +595,28 @@ NOT RUN. Non-target controls are valid and proved unless the case states otherwi
 | P05 | V actual 0A=00, request DFP / UFP | 01→21→20 / 01→11→10, F; no added 5 ms wait |
 | P06 | V actual 0A=C2, request DFP | C3→E3→E2, F; other controls preserved; no 5 ms inheritance |
 | P07 | V actual 0A=02, desired equivalent DRP32 | No mode write; compare preference separately; F only if otherwise unchanged |
-| P08 | V actual UFP, desired DRP; or changed08/09 field | Gated rejection before callbacks; no reset fallback |
+| P08 | V actual UFP, desired DRP; or changed 08/09 field | Gated rejection before callbacks; no reset fallback |
 | P09 | B mode change, R09=40/80/C0 | CONFIGURATION_UNKNOWN after one counted read, zero writes |
 | P10 | B R09=00 then fixture attaches before W0A | Software cannot guarantee safe role change; fixture/owner prerequisite violated, never claim race prevention |
 | P11 | B attached, unchanged mode, new advertisement80 | W0880 and F; no blanket attached rejection or IRQ ACK |
-| P12 | L/A actual 0A00/45=04, request0A enabled with 45 still disabled | No write merely to clear an already clear0A; final termination DISABLED, not ENABLED |
+| P12 | L/A actual 0A00/45=04, request0A enabled with 45 still disabled | No write merely to clear an already clear 0A; final termination DISABLED, not ENABLED |
 | P13 | B recovery initial 45=00 | R45,W4504,wait 31,W4500,R45=00; four callbacks,6TX/2RX |
 | P14 | B recovery initial 45=01/02/03 | CONFIGURATION_UNKNOWN after pre-read; zero writes; no masked literal workaround |
 | P15 | Recovery final 45=04 or internal 03 nonzero | CONFIGURATION_MISMATCH; no successful sequence proof or retry |
-| P16 | Cancel after recovery04; later read 45=00 | Retain interrupted-history uncertainty after result take/reconcile; no fabricated successful recovery |
+| P16 | Cancel after recovery 04; later read 45=00 | Retain interrupted-history uncertainty after result take/reconcile; no fabricated successful recovery |
 | P17 | Reset actual B0A=E0 / L/A0A=E2 | CommandE8 / EA exactly once, wait 96, F; no desired replay |
 | P18 | V reset from modeDFP, postread mode00 or 11 | Semantic DRP postcondition; do not demand an invented whole-byte00 reset |
 | P19 | Reset wait complete but0A reset bit still1 | CONFIGURATION_UNKNOWN, no repeat/reset polling loop |
-| P20 | P/F/reset-precheck/raw read sees reset bit1, later reads0 without elapsed proof; or wrong signature/incomplete P | Retain MAY_BE_PENDING/UNKNOWN after any discovery; raw read may deliver OK but supplies no completion time; no full trust or extra F; preserve original read error where applicable |
+| P20 | P/F/reset-precheck/raw read sees reset bit 1, later reads0 without elapsed proof; or wrong signature/incomplete P | Retain MAY_BE_PENDING/UNKNOWN after any discovery; raw read may deliver OK but supplies no completion time; no full trust or extra F; preserve original read error where applicable |
 | P21 | Extended09=B5, staged desired controls02 | ACK15, not 13 or rawB5; baseB4 gives 14 |
 | P22 | Service S succeeds, ACK fails after possible clear | Complete S survives, original error/uncertain ACK retained, no recheck or retry |
-| P23 | Service ACK succeeds, recheck fails or reports IRQ1 | Failure preserves S; successful pending 1 reports remaining work without repeated ACK |
+| P23 | Service ACK succeeds, recheck fails or reports IRQ 1 | Failure preserves S; successful pending 1 reports remaining work without repeated ACK |
 | P24 | S bookends differ underE0; or second read fails | Complete changed image invalidates cross-register fields; failed acquisition preserves old snapshot/time |
 | P25 | IRQ event during ACK or after final recheck | No lossless-event claim, no invented 5 ms delay or automatic follow-up |
-| P26 | V fault raw 09 bit3 set/clear | Preserve raw validity; no inferred fault-clear action and no 09 write even when fault read 0 |
+| P26 | V fault raw 09 bit 3 set/clear | Preserve raw validity; no inferred fault-clear action and no 09 write even when fault read 0 |
 | P27 | Read pointer TX09 then RX1 under STOP framing | One callback,1TX/1RX, two nominal wire transactions; one lock and timeout across both |
 | P28 | Any failed callback / partial scratch RX / illegal callback IN_PROGRESS | Count once, retain exact legal backend error or normalize illegal code, never publish partial RX or infer NACK phase |
-| P29 | Ordinary requested 45 change with actual internal 03 nonzero/unknown | CONFIGURATION_UNKNOWN before writes; do not normalize protected bits or qualify them through preservation arithmetic |
+| P29 | Ordinary requested 45 change with bits [1:0] nonzero or unknown | CONFIGURATION_UNKNOWN before writes; do not normalize protected bits or qualify them through preservation arithmetic |
 | P30 | Base recovery with a different pending reset/mode transition | CONFIGURATION_UNKNOWN before callbacks; explicit reconcile first; own recovery uncertainty alone does not reject a new attempt |
 
 ### Independent physical-time vectors
@@ -637,7 +629,7 @@ independently of production deadline/wait helpers.
 | --- | --- | --- |
 | T01 | L/A mode completes 108.1 or 108.9; fresh sample at 108.95 gives 108 | Not 113; earliest 114. Physical wait at 114.0 is5.9 or 5.1 ms |
 | T02 | Mode completes 108.9; next fresh sample 110.2 gives 110 | Earliest116, not 114; late polling cannot shorten the wait |
-| T03 | Recovery04 completes 200.9; sample 200.95 gives 200 | Not 230; earliest 231, at least30.1 ms physically |
+| T03 | Recovery 04 completes 200.9; sample 200.95 gives 200 | Not 230; earliest 231, at least30.1 ms physically |
 | T04 | Reset command completes 300.9; sample 300.95 gives 300 | No post-reset proof read at 395; earliest 396, at least95.1 ms |
 | T05 | Pre-callback now100; mode callback completes 108.9 | Never arm from 100 or enable106; the next fresh sample supplies the anchor |
 | T06 | Deadline 114 equals L/A readyAt 114 | TIMEOUT before enable, not a renewed deadline; zero late callback |
@@ -651,7 +643,7 @@ independently of production deadline/wait helpers.
 For **every** W08/W09/W0A/W45 step above, inject failure before effect and after
 effect, cancellation/end before the step and after callback return, deadline at
 the next fresh sample, and failure at each following verification read. Include
-role disable, mode, wait, enable, recovery04/00, reset command and ACK separately.
+role disable, mode, wait, enable, recovery 04/00, reset command and ACK separately.
 Assert no subsequent write after failure, unchanged desired input, correct
 PARTIAL/INDETERMINATE evidence, retained terminal result, byte/callback ceilings
 and no premature trust. Status-only callbacks carry no separate acceptance
@@ -662,6 +654,6 @@ Implementation and runtime coverage live in the existing transport, codecs,
 engine and diagnostics files; no separate test-only engine implements these plans.
 The [feature matrix](feature-coverage.md) names their API/CLI routes and test owners.
 Source comments cite the applicable TI revision/section/page and distinguish wait
-policy from silicon durations. The Python fixture plans in prompts 30–31 exercise
-modeled/native software paths; their presence does not establish physical timing.
+policy from silicon durations. The [Python fixture plans](hil-runner.md) exercise
+the software with modeled hardware in ordinary tests.
 Named unresolved gates and physical qualification remain explicit.

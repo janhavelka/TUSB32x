@@ -211,7 +211,7 @@ foreach(header IN ITEMS Status Config TUSB32x CommandTable Version)
   list(APPEND header_contract_sources "${source}")
 endforeach()
 add_library(tusb32x_header_contracts OBJECT ${header_contract_sources}
-  contract/planned_api.cpp contract/owner_examples.cpp contract/time_arithmetic.cpp)
+  contract/public_api.cpp contract/owner_examples.cpp contract/time_arithmetic.cpp)
 target_link_libraries(tusb32x_header_contracts PRIVATE TUSB32x)
 tusb32x_strict_warnings(tusb32x_header_contracts)
 # No CTest entry: compiling signatures cannot prove driver behavior.
@@ -254,8 +254,8 @@ add_test(NAME cli_transcript
 set_tests_properties(cli_transcript PROPERTIES TIMEOUT 60)
 add_test(NAME hil_runner
   COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../tools/test_tusb32x_hil_runner.py" -v)
-# The integrated 312-case suite exceeded 90s after 278 successful cases on CI.
-# Allow CPU/filesystem variance; every operation deadline stays independently tested.
+# Allow CPU and filesystem variance in the aggregate suite. Individual operation
+# deadlines remain independently tested.
 set_tests_properties(hil_runner PROPERTIES TIMEOUT 180)
 add_test(NAME cli_contract
   COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_cli_contract.py"

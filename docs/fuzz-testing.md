@@ -27,9 +27,9 @@ the real checked extractor; they never compile or execute archive contents.
 From the repository root:
 
 ```text
-cmake -S . -B build/native -DTUSB32X_BUILD_TESTS=ON
+cmake -S . -B build/native -DTUSB32X_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build build/native --config Debug
-ctest --test-dir build/native -C Debug -R "tusb32x_.*fuzz" --output-on-failure
+ctest --test-dir build/native -C Debug -R "tusb32x_.*fuzz" --no-tests=error --output-on-failure
 ```
 
 The normal validation command also runs these suites. The native group owns the

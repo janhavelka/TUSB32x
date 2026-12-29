@@ -1,41 +1,34 @@
 # TUSB32x
 
-A framework-neutral C++17 driver for TI Type-C configuration-channel controllers.
-The application owns transport, time, scheduling and USB power policy. The library
-provides cooperative operations, cached observations, explicit profile changes,
-reset/recovery, interrupt service, bounded raw diagnostics and passive health.
-It neither measures load current nor negotiates USB Power Delivery.
+TUSB32x is a C++17 driver for Texas Instruments USB Type-C configuration-channel
+controllers. It reads attachment, orientation and current indications, applies
+device settings, and handles interrupts through a cooperative polling API.
+The application provides I²C callbacks, time, scheduling and USB power policy.
+The driver does not measure load current or negotiate USB Power Delivery.
+
+[Run the simulated example](examples/host/basic/README.md) ·
+[Integrate the driver](docs/owner-operations.md) ·
+[Browse the documentation](docs/README.md)
 
 ## Supported devices
 
 | Configured part | Seven-bit addresses | Implemented scope |
 | --- | --- | --- |
-| TUSB320LAI / TUSB320HAI | `0x47 / 0x67` | Primary extended family; documented profile, port, reset and IRQ operations |
-| TUSB320LI / TUSB320HI | `0x47 / 0x67` | Extended family with its own debounce map and silicon recommendations |
-| TUSB320 / TUSB320I | `0x60 / 0x61` | Original family, restricted profile controls and explicit dead-battery recovery |
-| TUSB322I | `0x47 / 0x67` | Partial support: separate identity and port/profile decoding; qualified DFP/UFP changes and reset. Advertisement writes, all `0x09` writes/ACK/service and direct apply back to DRP remain gated |
-| TUSB321 family and unlisted devices | — | Outside this I2C API; no scan, auto-detection or compatibility claim |
+| TUSB320LAI / TUSB320HAI | `0x47` or `0x67` | Extended controls, port observations, profile changes, reset and IRQ service. LAI is the primary example target. |
+| TUSB320LI / TUSB320HI | `0x47` or `0x67` | Extended controls. TI discourages LI/HI for new DFP or DRP applications. |
+| TUSB320 / TUSB320I | `0x60` or `0x61` | Original controls and explicit dead-battery recovery. Refreshing attached-current detection requires an explicit reset. |
+| TUSB322I | `0x47` or `0x67` | Partial support. Read identity, port and profile, request supported DFP/UFP changes, or reset. No advertisement writes, `0x09` writes, IRQ acknowledgement or service, or direct apply back to DRP. |
 
-Select the exact variant and address explicitly. Identity/revision checks do not
-prove enable polarity, board wiring or electrical qualification. TUSB322I has no
-`0x45`, and its reset-to-DRP behavior does not prove every register is at its
-power-on value. See the [variant matrix](docs/variant-matrix.md) and
-[hardware prerequisites](docs/hardware-validation.md).
-
-Original TUSB320/I need an explicit reset to refresh attached-current tracking.
-A register read alone cannot establish that refresh. See the guides for exact-part
-supply, VBUS_DET and VCONN limits.
-
-On the original TUSB320/I, a [recovery readback](docs/device-behavior.md)
-can establish termination independently of the last complete profile.
-A later conflicting read revokes that evidence immediately.
-The [fixture runner](docs/hil-runner.md) checks raw register settings against
-the observed profile from session setup through cleanup. A missing field
-cannot hide a contradiction in another setting.
+Choose the exact device and seven-bit address. No bus scan or shared ID can
+establish the fitted variant. GPIO-only TUSB321 devices are outside this API.
+Check the [variant matrix](docs/variant-matrix.md) for enable polarity, revision
+and register differences, and the [board requirements](docs/hardware-validation.md)
+for supply, VBUS_DET, VCONN and interrupt wiring.
 
 ## Build and use
 
-Use CMake 3.16+ and a C++17 compiler. Tests default OFF:
+Add the source directory to a CMake 3.16+ project with a C++17 compiler.
+Tests default to OFF.
 
 ```cmake
 add_subdirectory(path/to/TUSB32x)
@@ -52,7 +45,7 @@ clock. `binding` must select the exact target and provide terminal callbacks who
 aggregate bound includes bus locking, all phases and SDK cleanup. The callbacks
 and their borrowed context stay alive through `end()`. `serviceOthers` performs
 bounded unrelated owner work without re-entering this driver. The local 128-turn
-limit is example policy; a real owner normally returns to its event loop each turn.
+limit is example policy. A real owner normally returns to its event loop each turn.
 
 ```cpp
 #include <TUSB32x/TUSB32x.h>
@@ -88,17 +81,16 @@ bool observeOnce(const TUSB32x::DriverConfig& binding,
 }
 ```
 
-Initialization identifies and observes only. It does not apply defaults, ACK,
-reset or establish base-part recovery history. Result delivery may return OK
-while `result.status` reports failure; inspect outcome and effect independently.
-The README function is compiled and executed from this exact code block by the
-registered contract suite, using explicitly simulated transport and time.
+Initialization reads identity and settings without applying defaults, resetting,
+acknowledging interrupts or establishing dead-battery recovery history.
+`takeResult` reports delivery. Inspect `result.status` and `result.hardwareEffect`
+separately. Only `poll` advances managed I²C work. Serialize access to the
+instance and have interrupts signal the owner.
 
-The runnable [plain C++ example](examples/host/basic/README.md) uses simulated
-transport and shows result handling. Read the [owner guide](docs/owner-operations.md)
-for timing, cancellation and shutdown, and the [integration guide](docs/integration.md)
-for shared-bus ownership. Call all APIs from one serialized owner; an ISR only
-signals that owner.
+The contract suite executes this code block with simulated transport and time.
+The [standalone C++ example](examples/host/basic/README.md) also demonstrates
+profile changes, observation and reconciliation after an external reset.
+See [integration](docs/integration.md) for shared-bus scheduling and lifetimes.
 
 ## Examples, console and runners
 
@@ -118,49 +110,30 @@ CLI staging, desired settings, observed registers and verified settings are
 separate. Raw access cannot bypass required device procedures. Host tests and
 firmware builds do not qualify physical serial, I2C, CC, INT or supply timing.
 
-## Development and recorded checks
+## Build and test from source
+
+Use Python 3.10+ for tests. The [validation guide](https://github.com/janhavelka/TUSB32x/blob/main/docs/validation.md)
+lists additional tools for the documentation, package and firmware checks.
 
 ```text
-python scripts/generate_version.py sync
 python scripts/generate_version.py check
 cmake -S . -B build/native -DTUSB32X_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build build/native --config Debug
 ctest --test-dir build/native -C Debug --output-on-failure
 ```
 
-Tests ON require Python 3.10+. Runtime assertions remain active in Release.
-Registered [fuzz tests with fault injection](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/fuzz-testing.md)
-exercise CLI input, uncertain transfers, output stalls, serial records and archive
-rejection with repeatable seeds. They require no hardware or extra local tools.
-For prerequisites and a complete software-only check, use the source-checkout
-[validation setup](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/software-validation-setup.md).
-`python tools/validate.py --checks all` runs the declared local checks without
-hardware I/O or flashing. Missing required tools produce INCOMPLETE and a nonzero
-exit. On Windows, use the installed managed Core through `scripts/pio.cmd`.
-The [development guide](docs/development.md) owns tool versions and package rules.
+For all local software checks, run `python tools/validate.py --checks all`.
+On Windows use the managed PlatformIO Core through `scripts/pio.cmd`.
+The [development guide](docs/development.md) lists SDK pins and package rules.
+[CI results](https://github.com/janhavelka/TUSB32x/actions/workflows/ci.yml)
+apply to the specific commit tested. Physical board and timing qualification
+remain **NOT RUN**.
 
-The recorded [CI checkpoint](https://github.com/janhavelka/TUSB32x/actions/runs/40782369910)
-passed 14 jobs at `c50f8ddda8809425ede2161586466c95fa650ae6`: five strict
-Linux host configurations, Python/docs/package checks, four extracted Arduino
-images and four native-IDF images. This result applies only to that commit.
-No physical board is qualified by that run.
+## Project
 
-The [final review](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/final-audit.md)
-and [validation record](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/validation.md)
-record completed software reviews and checks. A newer
-[CI run](https://github.com/janhavelka/TUSB32x/actions/runs/40864851161) passed all
-14 jobs at `ff26de9592d9cfbd5565f62e25e126cf44d06d90`, including Linux sanitizers
-and IDF 6.1 for S2/S3. These checks needed no changes to the local Windows tools.
-Physical board and timing qualification remain NOT RUN. Later reporting edits
-do not change the tested commit recorded with either run.
-
-Start with the [documentation index](docs/README.md) and
-[examples index](examples/README.md). The repository retains the
-[completed implementation plan](https://github.com/janhavelka/TUSB32x/tree/promptset/tusb32x-implementation-20261023/docs/archive/prompts)
-and [dated 2026-10-23 audit](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/library-comparison.md)
-as source-only history. Current work follows
-[contribution guidance](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/CONTRIBUTING.md).
-
-Development version `0.1.0-dev.1` is not a release claim. Project code is MIT,
-owned by THYMOS Solution s.r.o. with Jan Havelka as maintainer. Archived vendor
-references retain their own terms and are excluded from normal packages.
+See the [changelog](CHANGELOG.md) for unreleased changes and
+[contributing guide](https://github.com/janhavelka/TUSB32x/blob/main/CONTRIBUTING.md)
+for maintenance instructions. The development version is defined in
+[library.json](library.json). Project code is [MIT licensed](LICENSE) by
+THYMOS Solution s.r.o. and maintained by Jan Havelka. Vendor references
+retain their original terms and stay outside distribution packages.

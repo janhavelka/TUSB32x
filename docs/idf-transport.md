@@ -6,7 +6,7 @@ the native master API. It does not wrap Arduino, create buses, change speed,
 retry transfers or implement USB policy. The root component still contains only
 the portable core. The independent SDK fixture and host tests are software
 evidence. The complete [native CLI application](../examples/esp_idf/basic/README.md)
-now uses these callbacks with explicit UART routes, read-only startup and checked
+uses these callbacks with explicit UART routes, read-only startup and checked
 resource teardown. Its target builds and board prerequisites are documented there.
 
 ## Application setup and lifetime
@@ -90,7 +90,7 @@ Its synchronous short-transfer waits, cleanup and retained-read restriction pres
 the conservative bound below. CPU overhead includes its RCC critical-section
 contention. IRAM-safe receive requires internal RAM; keep the callback stack in
 internal memory. The exact-version gate accepts 5.5.5 and 6.1.0 only. The
-repository-only [SDK audit](https://github.com/janhavelka/TUSB32x/blob/promptset/tusb32x-implementation-20261023/docs/audit/execution-34-sdk.md)
+repository-only [SDK audit](https://github.com/janhavelka/TUSB32x/blob/main/docs/reference/idf-sdk.md)
 records the source comparison; linked image evidence is recorded separately.
 
 Let q = ceil(1000000 / tickRateHz) microseconds, T the positive SDK wait timeout
@@ -181,7 +181,7 @@ and never extend the immutable operation deadline.
 The root component has no SDK peripheral dependencies. An application component
 adds the adapter source, its include directory and `REQUIRES esp_driver_i2c
 esp_timer` alongside the root core component. See the relocatable
-[component fixture](https://github.com/janhavelka/TUSB32x/tree/promptset/tusb32x-implementation-20261023/test/idf_sdk)
+[component fixture](https://github.com/janhavelka/TUSB32x/tree/main/test/idf_sdk)
 for exact CMake, target defaults and commands:
 
 ```text
@@ -189,7 +189,7 @@ scripts/pio.cmd run -d test/idf_sdk -e idf_s2
 scripts/pio.cmd run -d test/idf_sdk -e idf_s3
 ```
 
-Pinned pioarduino 55.03.311 selects native `framework-espidf` 3.50505.0 (IDF5.5.5).
+Pinned pioarduino 55.03.311 selects native `framework-espidf` 3.50505.0 (IDF 5.5.5).
 Each target has its own generated sdkconfig and build directory. The fixture
 links every advertised adapter function and the core without Arduino or the CLI.
 Its main exercises local rejection only; it is not a board application.
