@@ -3281,3 +3281,19 @@ and checked saved failure reasons, request counts and cleanup obligations.
 The [verification record](validation.md#audit-corrections-2026-12-29)
 separates local timing limits from software behavior. No public API,
 CLI record, CTest limit, workflow, sibling or hardware setup changed.
+
+**Integration complete.** The core agent changed
+`src/TUSB32xOperations.cpp` and `test/test_reset_recovery.cpp`. The fixture
+agent changed `tools/tusb32x_hil_fixtures.py`, `tools/test_tusb32x_fixtures.py`
+and `tools/test_tusb32x_recovery.py`. The lead added the independent write
+trace and baseline regression in `tools/test_cli_transcript.py` and updated
+the guides, audit dispositions, decisions, changelog and test evidence.
+
+The runner correction landed in `6d53af4f6a679ba0b9bb93595d14379a686c9d3b`.
+After push and fetch, `main` matched `origin/main` (0 ahead, 0 behind).
+[CI on both fixes](https://github.com/janhavelka/TUSB32x/actions/runs/52540063835)
+passed all 14 jobs. Both reported software issues are closed. The
+[local results](validation.md#integrated-checks-for-the-audit-corrections)
+retain the Debug timeouts and the results of separate checks.
+The untracked editor directory stayed outside the commits. Hardware and
+physical timing qualification remain open.

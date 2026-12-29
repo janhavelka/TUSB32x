@@ -4859,3 +4859,49 @@ for `core_contracts_negative` (60.04 s), `cli_transcript` (60.13 s) and
 the timing limits ended those tests. The Linux results do not replace
 the Windows record. No assertion, timeout or test registration changed
 to obtain a pass. Physical hardware was NOT RUN.
+
+### Integrated checks for the audit corrections
+
+The initial Windows run used `python tools/validate.py --checks all` with
+`--idf-path` and `--idf-python` selecting the installed IDF 5.5.5 SDK and
+Python 3.13 environment. Inspected JUnit for five disjoint groups and
+76 unique registrations per configuration. Release passed **76/76**,
+including `cli_transcript` in 31.55 s and `hil_runner` in 149.70 s.
+The original Debug run remains **73/76**. Reran these selections against
+the separate Debug build with unchanged timeouts.
+
+```text
+ctest --test-dir build/native -C Debug -R "^core_contracts_negative$" --no-tests=error --output-on-failure
+ctest --test-dir build/native -C Debug -R "hil_runner|cli_transcript|cli_contract" --no-tests=error --output-on-failure
+```
+
+The first passed 1/1 and the second 4/4. The transcript passed in 40.13 s
+and the runner in 174.53 s. The latter was close to its 180 s limit.
+The Debug timeouts occurred under load. No test assertion failed in those
+logs. The original validator report remains FAIL.
+
+The firmware archive and extracted consumer passed. The combined local
+firmware step returned INCOMPLETE because the default Arduino package
+reported `4.30312.261024`. The installed 3.3.11 package was under a
+version-specific directory. Kept the shared installation intact and used the Windows
+`scripts/pio.cmd` wrapper with temporary copies of the installed pinned
+platform, SDK and tools. Kept the IDF constraints check enabled.
+
+The first separate Arduino run could not load a Python 3.11 LittleFS extension
+under the managed Python 3.13 launcher. Matching the temporary build
+environment to 3.13 resolved the import. The first native S2 image linked,
+but CMake 4.2.1 recorded an absolute object target that Ninja rejected
+during dependency inspection. Reran both targets with the IDF installation's
+CMake 3.30.2 and Ninja 1.12.1 first on the process PATH. No guard changed.
+
+| Separate validator invocation | Verified result |
+| --- | --- |
+| `python tools/validate.py --checks arduino --core-dir <temporary-package-directory> --out <temporary-output>` | PASS, basic and owner service on S2 and S3. Platform 55.03.311, Arduino 3.3.11, IDF 5.5.5 libraries. |
+| `python tools/validate.py --checks idf-s2,idf-s3 --idf-path <sdk> --idf-python <sdk-python> --out <temporary-output>` | PASS, both native IDF 5.5.5 images, including configuration, linked symbols, identity and dependency checks. |
+
+All three packaged archives contained exactly the same 77 files as the
+checkout at `6d53af4`. Rechecked the 22 artifact hashes across the six
+local firmware rows and their dependency reports. Each used 11 package
+sources. [Remote CI for both changes](https://github.com/janhavelka/TUSB32x/actions/runs/52540063835)
+passed all 14 jobs, including Clang sanitizers and the additional native
+IDF 6.1 rows. Physical boards, electrical behavior and timing were NOT RUN.
